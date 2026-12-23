@@ -1,4 +1,4 @@
-export type FormaPagamento = "crédito" | "débito" | "pix" | "dinheiro" | "boleto";
+export type FormaPagamento = "crédito" | "débito" | "pix" | "dinheiro" | "boleto" | "vale";
 
 export type Lancamento = {
   tipo: "gasto" | "ganho";
@@ -20,6 +20,7 @@ const FORMAS = new Map<string, FormaPagamento>([
   ["pix", "pix"],
   ["dinheiro", "dinheiro"],
   ["boleto", "boleto"],
+  ["vale", "vale"],
 ]);
 
 const DIAS_ATRAS = new Map([

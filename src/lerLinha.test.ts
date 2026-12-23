@@ -91,6 +91,13 @@ test("com duas formas de pagamento, vale a última", () => {
   });
 });
 
+test("reconhece vale como forma de pagamento", () => {
+  expect(ler("30 almoço vale")).toMatchObject({
+    descricao: "almoço",
+    formaPagamento: "vale",
+  });
+});
+
 test.each([
   ["", "Comece pelo valor"],
   ["ifood 35", "Comece pelo valor"],
