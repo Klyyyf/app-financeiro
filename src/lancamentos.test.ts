@@ -78,8 +78,7 @@ test.each([
   expect(() => salvar(banco, exemplo(mudancas))).toThrow();
 });
 
-// EXERCÍCIO: apague o ".skip" para ligar estes testes.
-describe.skip("totais do mês", () => {
+describe("totais do mês", () => {
   test("soma ganhos e gastos separados, só do mês pedido", () => {
     salvar(banco, exemplo({ tipo: "ganho", valorCentavos: 300000 }));
     salvar(banco, exemplo({ valorCentavos: 3590 }));

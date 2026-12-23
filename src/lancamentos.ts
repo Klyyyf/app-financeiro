@@ -51,12 +51,12 @@ export function excluir(banco: DatabaseSync, id: number): boolean {
 }
 
 export function totaisDoMes(banco: DatabaseSync, mes: string): Totais {
-  // EXERCÍCIO: troque os zeros pelas somas e filtre pelo mês recebido em "?1".
   const { ganhos, gastos } = banco
     .prepare(
-      `SELECT 0 AS ganhos,
-              0 AS gastos
-       WHERE ?1 IS NOT NULL`,
+      `SELECT COALESCE(SUM(CASE WHEN tipo = 'ganho' THEN valor_centavos ELSE 0 END), 0) AS ganhos,
+              COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN valor_centavos ELSE 0 END), 0) AS gastos
+       FROM lancamentos
+       WHERE data LIKE ?1 || '-%'`,
     )
     .get(mes) as { ganhos: number; gastos: number };
 
