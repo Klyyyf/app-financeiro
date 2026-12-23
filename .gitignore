@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+
+# Dados pessoais: nunca vão para o Git
+dados/
+*.db
+*.db-*
+*.sqlite*
+*.ofx
+*.csv
