@@ -135,8 +135,7 @@ test("recusa requisições feitas por outro domínio", async () => {
   expect(resposta.statusCode).toBe(403);
 });
 
-// EXERCÍCIO: apague o ".skip" para ligar estes testes.
-describe.skip("DELETE", () => {
+describe("DELETE", () => {
   test("exclui o lançamento e responde 204 sem corpo", async () => {
     await chamar("POST", "", { linha: "35 ifood ontem crédito" });
     await chamar("POST", "", { linha: "10 café" });

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import express, { type ErrorRequestHandler, type Express } from "express";
-import { corrigir, listarDoMes, salvar, totaisDoMes } from "./lancamentos.ts";
+import { corrigir, listarDoMes, salvar, totaisDoMes, excluir } from "./lancamentos.ts";
 import { lerLinha } from "./lerLinha.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
@@ -60,9 +60,13 @@ export function criarApp(banco: DatabaseSync, hoje: () => string): Express {
     res.json({ id, ...resultado.lancamento });
   });
 
-  // EXERCÍCIO: exclua o lançamento. Responda 204 sem corpo, ou 404 se não existir.
-  app.delete("/api/lancamentos/:id", (_req, res) => {
-    res.status(501).json({ erro: "Ainda não implementado." });
+  app.delete("/api/lancamentos/:id", (req, res) => {
+    const id = Number(req.params.id);
+    if (!excluir(banco, id)) {
+      res.status(404).json(NAO_ENCONTRADO);
+      return;
+    }
+    res.status(204).end();
   });
 
   app.use(tratarErro);
