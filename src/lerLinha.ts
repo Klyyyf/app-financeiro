@@ -23,6 +23,8 @@ const FORMAS = new Map<string, FormaPagamento>([
   ["vale", "vale"],
 ]);
 
+export const FORMAS_PAGAMENTO: readonly FormaPagamento[] = [...FORMAS.values()];
+
 const DIAS_ATRAS = new Map([
   ["hoje", 0],
   ["ontem", 1],
@@ -115,11 +117,15 @@ function lerData(palavra: string, hoje: string): string | null {
 /** Devolve null quando o dia não existe, como 31/02. */
 function montarData(ano: string, mes: string, dia: string): string | null {
   const texto = `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
+  return dataExiste(texto) ? texto : null;
+}
+
+/** Confere se o texto é uma data real no formato AAAA-MM-DD. */
+export function dataExiste(texto: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
   const data = new Date(`${texto}T00:00:00Z`);
   // O JavaScript transforma 31/02 em 03/03; a comparação detecta essa troca.
-  const existe =
-    !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === texto;
-  return existe ? texto : null;
+  return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === texto;
 }
 
 /** Remove da lista a última palavra que atende à condição e a devolve. */
