@@ -106,6 +106,7 @@ test.each([
   ["35", "Falta a descrição"],
   ["35 ontem pix", "Falta a descrição"],
   ["35 ifood 31/02/2026", "não existe"],
+  ["35 ifood 01/01/0000", "não existe"],
 ])("recusa %j", (linha, erro) => {
   expect(lerLinha(linha, HOJE)).toEqual({
     ok: false,

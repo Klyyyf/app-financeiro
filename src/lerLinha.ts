@@ -122,7 +122,8 @@ function montarData(ano: string, mes: string, dia: string): string | null {
 
 /** Confere se o texto é uma data real no formato AAAA-MM-DD. */
 export function dataExiste(texto: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+  // O PostgreSQL não tem o ano 0000, que o JavaScript aceita.
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
   const data = new Date(`${texto}T00:00:00Z`);
   // O JavaScript transforma 31/02 em 03/03; a comparação detecta essa troca.
   return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === texto;

@@ -4,7 +4,9 @@ const RAIZ = join(import.meta.dirname, "..");
 
 export type Config = {
   porta: number;
-  banco: string;
+  /** Endereço do servidor PostgreSQL. Sem ele, o banco fica na pasta local. */
+  urlBanco: string | undefined;
+  pastaBanco: string;
   tela: string;
 };
 
@@ -12,7 +14,8 @@ export type Config = {
 export function lerConfig(env: NodeJS.ProcessEnv): Config {
   return {
     porta: Number(env.PORTA ?? 3210),
-    banco: resolve(RAIZ, env.BANCO ?? "dados/financeiro.db"),
+    urlBanco: env.DATABASE_URL,
+    pastaBanco: resolve(RAIZ, env.BANCO ?? "dados/diario"),
     tela: join(RAIZ, "dist"),
   };
 }
