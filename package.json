@@ -10,6 +10,7 @@
     "dev": "node --watch --env-file-if-exists=.env --env-file=dev.env src/servidor.ts",
     "dev:tela": "vite web",
     "build": "vite build web",
+    "build:vercel": "npm run build && node scripts/construir-vercel.ts",
     "start": "node --env-file-if-exists=.env src/servidor.ts",
     "atalho": "powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/criar-atalho.ps1",
     "test": "vitest run",

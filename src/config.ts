@@ -4,8 +4,6 @@ const RAIZ = join(import.meta.dirname, "..");
 
 export type Config = {
   porta: number;
-  /** 127.0.0.1 aceita só este computador; 0.0.0.0 aceita a internet. */
-  endereco: string;
   /** Endereço que se abre no navegador. */
   url: string;
   /** Endereço do servidor PostgreSQL. Sem ele, o banco fica na pasta local. */
@@ -28,13 +26,14 @@ export function lerConfig(env: NodeJS.ProcessEnv): Config {
       "Configure BETTER_AUTH_SECRET, CHAVE_DADOS, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no arquivo .env. Veja o .env.exemplo.",
     );
   }
-  // PORT e RENDER_EXTERNAL_URL são preenchidos pelo próprio Render.
-  const porta = Number(env.PORT ?? env.PORTA ?? 3210);
+  const porta = Number(env.PORTA ?? 3210);
+  // Preenchido pela própria Vercel, sem o https://.
+  const naVercel = env.VERCEL_PROJECT_PRODUCTION_URL;
+  const padrao = naVercel ? `https://${naVercel}` : `http://127.0.0.1:${porta}`;
 
   return {
     porta,
-    endereco: env.ENDERECO ?? "127.0.0.1",
-    url: env.URL_APP ?? env.RENDER_EXTERNAL_URL ?? `http://127.0.0.1:${porta}`,
+    url: env.URL_APP ?? padrao,
     // Vazio conta como ausente: é assim que o dev.env volta ao banco local.
     urlBanco: env.DATABASE_URL || undefined,
     pastaBanco: resolve(RAIZ, env.BANCO ?? "dados/diario"),

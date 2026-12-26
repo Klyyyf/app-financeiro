@@ -59,13 +59,13 @@ test("a migração cifra os lançamentos antigos sem perder nenhum", async () =>
   await criarUsuario(banco, "ana");
   // Volta a tabela ao formato anterior à cifra, com lançamentos legíveis.
   await banco.executar(`
-    DROP TABLE conferencia_chave;
+    DROP TABLE conferencia_chave, "rateLimit";
     ALTER TABLE lancamentos DROP COLUMN conteudo,
       ADD COLUMN valor_centavos BIGINT, ADD COLUMN descricao TEXT, ADD COLUMN forma_pagamento TEXT;
     INSERT INTO lancamentos (tipo, data, usuario_id, valor_centavos, descricao, forma_pagamento)
       VALUES ('gasto', '2026-12-01', 'ana', 3590, 'pão d''água', 'pix'),
              ('ganho', '2026-12-02', 'ana', 300000, 'salário', NULL);
-    DELETE FROM migracoes WHERE versao = 4`);
+    DELETE FROM migracoes WHERE versao >= 4`);
   await banco.fechar();
 
   const migrado = await abrirLocal(CIFRA, caminho);

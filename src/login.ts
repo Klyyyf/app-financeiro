@@ -53,10 +53,9 @@ export function criarLogin(opcoes: Opcoes) {
     },
     // O app não usa os tokens do Google, então eles ficam cifrados no banco.
     account: { encryptOAuthTokens: true },
-    // Conta as tentativas por IP. No Render, a Cloudflare preenche este
-    // cabeçalho e descarta o que o visitante mandar nele.
-    rateLimit: { enabled: url.startsWith("https:") },
-    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
+    // Limita as tentativas por IP, que a Vercel informa em x-forwarded-for. A
+    // contagem fica no banco porque o app pode rodar em várias cópias.
+    rateLimit: { enabled: url.startsWith("https:"), storage: "database" },
     emailAndPassword: { enabled: permitirSenha },
   });
 }

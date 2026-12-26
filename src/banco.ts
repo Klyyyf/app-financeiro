@@ -93,13 +93,28 @@ const MIGRACOES: Migracao[] = [
   CREATE INDEX lancamentos_usuario_data ON lancamentos (usuario_id, data);`,
 
   cifrarLancamentos,
+
+  // Tentativas de login por IP, também do Better Auth.
+  `CREATE TABLE "rateLimit" (
+    "id" TEXT PRIMARY KEY,
+    "key" TEXT NOT NULL UNIQUE,
+    "count" INTEGER NOT NULL,
+    "lastRequest" BIGINT NOT NULL
+  )`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */
-export async function abrirServidor(url: string, cifra: Cifra): Promise<Banco> {
+export async function abrirServidor(
+  url: string,
+  cifra: Cifra,
+  { reaproveitar = true } = {},
+): Promise<Banco> {
   const { default: pg } = await import("pg");
   // O pool reaproveita conexões, porque abrir uma a cada requisição é lento.
-  const pool = new pg.Pool({ connectionString: exigirCertificado(url) });
+  const pool = new pg.Pool({
+    connectionString: exigirCertificado(url),
+    maxUses: reaproveitar ? undefined : 1,
+  });
   // Sem isto, a queda de uma conexão parada derrubaria o app inteiro.
   pool.on("error", (erro) => console.error("Conexão perdida com o banco:", erro.message));
 
@@ -158,10 +173,7 @@ function comoPool(pglite: PGlite): Pool {
 async function migrar(banco: Banco): Promise<Banco> {
   try {
     await banco.executar("CREATE TABLE IF NOT EXISTS migracoes (versao INTEGER PRIMARY KEY)");
-    const [linha] = await banco.consultar<{ versao: number }>(
-      "SELECT COALESCE(MAX(versao), 0) AS versao FROM migracoes",
-    );
-    const versao = linha?.versao ?? 0;
+    const versao = await lerVersao(banco);
     if (versao > MIGRACOES.length) {
       throw new Error("O banco foi criado por uma versão mais nova do app.");
     }
@@ -170,7 +182,12 @@ async function migrar(banco: Banco): Promise<Banco> {
       if (indice < versao) continue;
       const sql = typeof migracao === "string" ? migracao : await migracao(banco);
       // Vão juntos para que a mudança e o registro dela entrem ou falhem juntos.
-      await banco.executar(`${sql}; INSERT INTO migracoes (versao) VALUES (${indice + 1})`);
+      try {
+        await banco.executar(`${sql}; INSERT INTO migracoes (versao) VALUES (${indice + 1})`);
+      } catch (erro) {
+        // Outra cópia do app pode ter feito esta mudança ao mesmo tempo.
+        if ((await lerVersao(banco)) <= indice) throw erro;
+      }
     }
     await conferirChave(banco);
     return banco;
@@ -178,6 +195,13 @@ async function migrar(banco: Banco): Promise<Banco> {
     await banco.fechar();
     throw erro;
   }
+}
+
+async function lerVersao(banco: Banco): Promise<number> {
+  const [linha] = await banco.consultar<{ versao: number }>(
+    "SELECT COALESCE(MAX(versao), 0) AS versao FROM migracoes",
+  );
+  return linha!.versao;
 }
 
 /** Monta o SQL que troca as colunas legíveis pelo conteúdo cifrado. */

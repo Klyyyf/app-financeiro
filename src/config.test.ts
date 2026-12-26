@@ -24,16 +24,9 @@ test("PORTA troca a porta", () => {
   expect(lerConfig({ ...CHAVES, PORTA: "3211" }).porta).toBe(3211);
 });
 
-test("fora do Render, só aceita acessos deste computador", () => {
-  expect(lerConfig(CHAVES).endereco).toBe("127.0.0.1");
-});
-
-test("usa a porta e o endereço que o Render informa", () => {
-  const render = { PORT: "10000", RENDER_EXTERNAL_URL: "https://exemplo.onrender.com" };
-  expect(lerConfig({ ...CHAVES, ...render })).toMatchObject({
-    porta: 10000,
-    url: "https://exemplo.onrender.com",
-  });
+test("usa o endereço que a Vercel informa", () => {
+  const env = { ...CHAVES, VERCEL_PROJECT_PRODUCTION_URL: "exemplo.vercel.app" };
+  expect(lerConfig(env).url).toBe("https://exemplo.vercel.app");
 });
 
 test("lê os convidados sem ligar para espaços e maiúsculas", () => {
