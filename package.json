@@ -5,14 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/servidor.ts",
+    "dev:tela": "vite web",
+    "build": "vite build web",
+    "start": "node src/servidor.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc -p web"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {

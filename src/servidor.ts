@@ -1,21 +1,21 @@
 import { join } from "node:path";
+import express from "express";
 import { criarApp } from "./app.ts";
 import { abrirBanco } from "./banco.ts";
+import { dataDeHoje } from "./dataDeHoje.ts";
 
 const ENDERECO = "127.0.0.1";
 const PORTA = 3000;
 
-const banco = abrirBanco(join(import.meta.dirname, "..", "dados", "financeiro.db"));
+const RAIZ = join(import.meta.dirname, "..");
 
-criarApp(banco, dataDeHoje).listen(PORTA, ENDERECO, (erro) => {
+const banco = abrirBanco(join(RAIZ, "dados", "financeiro.db"));
+const app = criarApp(banco, dataDeHoje);
+
+// Entrega a tela compilada por "npm run build".
+app.use(express.static(join(RAIZ, "dist")));
+
+app.listen(PORTA, ENDERECO, (erro) => {
   if (erro) throw erro;
-  console.log(`Servidor em http://${ENDERECO}:${PORTA}/api/lancamentos`);
+  console.log(`Servidor em http://${ENDERECO}:${PORTA}`);
 });
-
-/** Usa o fuso do computador; toISOString() usaria UTC e viraria o dia às 21h. */
-function dataDeHoje(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
-}

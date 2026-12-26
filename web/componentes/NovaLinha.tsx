@@ -1,0 +1,64 @@
+import { type SyntheticEvent, useState } from "react";
+import type { LancamentoSalvo } from "../../src/lancamentos.ts";
+import { criar, mensagemDe } from "../api.ts";
+import { formatarCentavos, formatarData } from "../formato.ts";
+
+type Props = {
+  onSalvar: (salvo: LancamentoSalvo) => void;
+};
+
+export function NovaLinha({ onSalvar }: Props) {
+  const [texto, setTexto] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ultimo, setUltimo] = useState<LancamentoSalvo | null>(null);
+
+  async function enviar(evento: SyntheticEvent) {
+    evento.preventDefault();
+    if (salvando) return;
+    setSalvando(true);
+    setErro(null);
+    setUltimo(null);
+    try {
+      const salvo = await criar(texto);
+      setTexto("");
+      setUltimo(salvo);
+      onSalvar(salvo);
+    } catch (e) {
+      setErro(mensagemDe(e));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <form className="nova-linha" onSubmit={enviar}>
+      <label htmlFor="linha">Novo lançamento</label>
+      <div>
+        {/* readOnly em vez de disabled, para o campo não perder o cursor. */}
+        <input
+          id="linha"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          readOnly={salvando}
+          placeholder="35 ifood ontem crédito"
+          autoComplete="off"
+          autoFocus
+          aria-invalid={erro !== null}
+          aria-describedby="linha-retorno"
+        />
+        <button type="submit">Salvar</button>
+      </div>
+      <p id="linha-retorno" className={erro ? "erro" : "dica"} aria-live="polite">
+        {erro ?? (ultimo ? resumo(ultimo) : "Para um ganho, comece com +. Exemplo: +3000 salário")}
+      </p>
+    </form>
+  );
+}
+
+/** Mostra como a linha foi entendida, para um engano aparecer na hora. */
+function resumo(l: LancamentoSalvo): string {
+  const partes = [l.descricao, formatarCentavos(l.valorCentavos), formatarData(l.data)];
+  if (l.formaPagamento) partes.push(l.formaPagamento);
+  return `${l.tipo === "ganho" ? "Ganho" : "Gasto"} salvo: ${partes.join(", ")}`;
+}
