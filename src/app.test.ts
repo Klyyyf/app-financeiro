@@ -6,6 +6,7 @@ import { criarApp } from "./app.ts";
 import { abrirLocal, type Banco } from "./banco.ts";
 import { adicionarConvidado } from "./convidados.ts";
 import { criarLogin } from "./login.ts";
+import { NOVIDADES } from "./novidades.ts";
 import { CIFRA } from "./testes/usuarios.ts";
 
 // 23/12 às 22h30 em São Paulo, quando em UTC já é dia 24.
@@ -389,6 +390,114 @@ describe("volta do Google", () => {
 
     expect(destino).toContain("error=SEM_CONVITE");
     expect(await banco.consultar(`SELECT id FROM "user" WHERE email LIKE 'intruso%'`)).toEqual([]);
+  });
+
+  const pedir = (metodo: string, cookie: string, corpo?: unknown) =>
+    chamar(metodo, "", corpo, cookie, "acesso");
+  const sino = async (cookie = cookieDaAna) =>
+    (await chamar("GET", "", undefined, cookie, "notificacoes")).corpo;
+  const responder = (id: number | string, resposta: string, cookie = cookieDaAna) =>
+    chamar("POST", `/pedidos/${id}/${resposta}`, undefined, cookie, "notificacoes");
+
+  describe("pedido de acesso", () => {
+    beforeEach(() => banco.executar("TRUNCATE pedidos_acesso RESTART IDENTITY"));
+
+    test("quem não tem convite pede, o dono aceita e a pessoa entra", async () => {
+      const { cookie } = await entrarComGoogle("Hugo@exemplo.com");
+      expect((await pedir("GET", cookie)).corpo).toEqual({
+        email: "hugo@exemplo.com",
+        situacao: "nenhum",
+      });
+      expect(await banco.consultar("SELECT id FROM pedidos_acesso")).toEqual([]);
+
+      // O e-mail do corpo é ignorado, e repetir não cria outro pedido.
+      const corpo = { email: "outro@exemplo.com" };
+      expect((await pedir("POST", cookie, corpo)).corpo.situacao).toBe("pedido");
+      await pedir("POST", cookie);
+      const { pedidos } = await sino();
+      expect(pedidos).toMatchObject([{ id: 1, email: "hugo@exemplo.com", nome: "Hugo@exemplo.com" }]);
+
+      expect((await responder(1, "aceitar")).status).toBe(204);
+      expect((await sino()).pedidos).toEqual([]);
+      expect((await pedir("GET", cookie)).corpo.situacao).toBe("liberado");
+      expect((await entrarComGoogle("hugo@exemplo.com")).destino).toBe("/");
+      expect((await responder(1, "aceitar")).status).toBe(404);
+    });
+
+    test("recusado não pede de novo, mas ainda pode ser convidado", async () => {
+      const { cookie } = await entrarComGoogle("iris@exemplo.com");
+      await pedir("POST", cookie);
+      expect((await responder(1, "recusar")).status).toBe(204);
+      await pedir("POST", cookie);
+      expect((await sino()).pedidos).toEqual([]);
+      expect((await entrarComGoogle("iris@exemplo.com")).destino).toContain("SEM_CONVITE");
+
+      await adicionarConvidado(banco, "iris@exemplo.com");
+      expect((await entrarComGoogle("iris@exemplo.com")).destino).toBe("/");
+      expect(await banco.consultar("SELECT id FROM pedidos_acesso")).toEqual([]);
+    });
+
+    test("só o dono vê e responde os pedidos", async () => {
+      await pedir("POST", (await entrarComGoogle("joel@exemplo.com")).cookie);
+      expect((await sino(cookieDaBia)).pedidos).toEqual([]);
+      expect((await responder(1, "aceitar", cookieDaBia)).status).toBe(403);
+      expect((await responder(1, "aceitar", "")).status).toBe(401);
+      expect((await responder(1, "apagar")).status).toBe(404);
+      expect((await responder("abc", "aceitar")).status).toBe(404);
+      expect((await sino()).pedidos).toHaveLength(1);
+    });
+
+    test("sem o cookie, com ele adulterado ou vencido, não dá para pedir", async () => {
+      const { cookie } = await entrarComGoogle("kaio@exemplo.com");
+      const vencido = CIFRA.cifrar(
+        JSON.stringify({ email: "kaio@exemplo.com", nome: "", expira: Date.now() - 1 }),
+        "pedido-de-acesso",
+      );
+      const ruins = ["", cookie.replace(/(pedido_de_acesso=.{20})./, "$1_"), `pedido_de_acesso=${encodeURIComponent(vencido)}`];
+      for (const ruim of ruins) expect((await pedir("POST", ruim)).status).toBe(401);
+      // O cookie também não serve de sessão.
+      expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(401);
+      expect((await sino()).pedidos).toEqual([]);
+    });
+
+    test("quem perdeu o convite pede pela própria sessão", async () => {
+      const cookie = await criarConta("lia");
+      await banco.consultar("DELETE FROM convidados WHERE email = 'lia@exemplo.com'");
+      expect((await pedir("POST", cookie)).corpo).toEqual({
+        email: "lia@exemplo.com",
+        situacao: "pedido",
+      });
+    });
+
+    test("a fila tem limite", async () => {
+      await banco.executar(
+        "INSERT INTO pedidos_acesso (email, nome) SELECT n || '@x.com', '' FROM generate_series(1, 50) n",
+      );
+      const { cookie } = await entrarComGoogle("mia@exemplo.com");
+      expect((await pedir("POST", cookie)).status).toBe(503);
+      await responder(1, "recusar");
+      expect((await pedir("POST", cookie)).status).toBe(200);
+    });
+  });
+
+  test("as novidades são novas até cada pessoa ver, e só as posteriores à conta", async () => {
+    const novas = async (cookie: string) =>
+      (await sino(cookie)).novidades.filter((n: { nova: boolean }) => n.nova).length;
+    await banco.executar(`UPDATE "user" SET "createdAt" = '2026-01-01'`);
+    expect(await novas(cookieDaAna)).toBe(NOVIDADES.length);
+
+    await chamar("POST", "/vistas", undefined, cookieDaAna, "notificacoes");
+    expect(await novas(cookieDaAna)).toBe(0);
+    expect(await novas(cookieDaBia)).toBe(NOVIDADES.length);
+
+    await banco.executar(`UPDATE "user" SET "createdAt" = '2099-01-01'`);
+    expect(await novas(cookieDaBia)).toBe(0);
+    expect((await sino(cookieDaBia)).novidades).toHaveLength(NOVIDADES.length);
+  });
+
+  test("os ids das novidades não se repetem e a mais nova vem primeiro", () => {
+    const ids = NOVIDADES.map((n) => n.id);
+    expect(ids).toEqual([...new Set(ids)].sort((a, b) => b - a));
   });
 });
 

@@ -65,7 +65,8 @@ test("a migração cifra os lançamentos antigos sem perder nenhum", async () =>
   await criarUsuario(banco, "ana");
   // Volta a tabela ao formato anterior à cifra, com lançamentos legíveis.
   await banco.executar(`
-    DROP TABLE conferencia_chave, "rateLimit", convidados, cartoes, objetivos, regras;
+    DROP TABLE conferencia_chave, "rateLimit", convidados, cartoes, objetivos, regras, pedidos_acesso;
+    ALTER TABLE "user" DROP COLUMN "novidadesVistas";
     ALTER TABLE lancamentos DROP COLUMN conteudo, DROP COLUMN compra,
       ADD COLUMN valor_centavos BIGINT, ADD COLUMN descricao TEXT, ADD COLUMN forma_pagamento TEXT;
     INSERT INTO lancamentos (tipo, data, usuario_id, valor_centavos, descricao, forma_pagamento)

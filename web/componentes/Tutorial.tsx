@@ -48,7 +48,7 @@ const PASSOS = [
   {
     titulo: "Errou? É só corrigir",
     texto:
-      "Na lista, o lápis corrige e a lixeira exclui. As setas trocam o mês, e o menu leva ao resumo do ano e aos gráficos.",
+      "Na lista, o lápis corrige e a lixeira exclui. As setas trocam o mês, e o menu leva ao resumo do ano e aos gráficos. Para rever isto, toque no ? do Início.",
     exemplo: null,
   },
 ];

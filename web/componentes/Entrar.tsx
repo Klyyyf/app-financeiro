@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { login } from "../login.ts";
+import { SolicitarAcesso } from "./SolicitarAcesso.tsx";
 
 export function Entrar({ semServidor }: { semServidor: boolean }) {
   // Se o login falhar, a volta para cá traz ?error= no endereço.
@@ -32,20 +33,20 @@ export function Entrar({ semServidor }: { semServidor: boolean }) {
       <button type="button" className="principal" onClick={entrar} disabled={abrindo}>
         Entrar com Google
       </button>
-      {(codigo !== null || semServidor) && (
-        <p className="erro" role="alert">
-          {semServidor ? "O servidor não respondeu. Ele está ligado?" : mensagemDoErro(codigo)}
-        </p>
+      {codigo === "SEM_CONVITE" && !semServidor ? (
+        <SolicitarAcesso />
+      ) : (
+        (codigo !== null || semServidor) && (
+          <p className="erro" role="alert">
+            {semServidor
+              ? "O servidor não respondeu. Ele está ligado?"
+              : "Não foi possível entrar. Tente de novo."}
+          </p>
+        )
       )}
       <p>
         <a href="/privacidade.html">Privacidade</a>
       </p>
     </main>
   );
-}
-
-function mensagemDoErro(codigo: string | null): string {
-  return codigo === "SEM_CONVITE"
-    ? "Este app é só para convidados. Peça um convite com o e-mail da sua conta Google."
-    : "Não foi possível entrar. Tente de novo.";
 }

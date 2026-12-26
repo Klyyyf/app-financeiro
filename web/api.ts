@@ -5,6 +5,7 @@ import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
 import type { Lancamento } from "../src/lerLinha.ts";
 import type { DadosDoObjetivo, Objetivo } from "../src/reservas.ts";
 import type { ResumoDoAno } from "../src/resumo.ts";
+import type { Notificacoes } from "../src/rotasNotificacoes.ts";
 
 export type DadosDoMes = {
   mes: string;
@@ -75,12 +76,29 @@ export const reservas = {
   excluir: (id: number): Promise<void> => chamar("DELETE", `reservas/${id}`),
 };
 
+export type Acesso = { email: string; situacao: "nenhum" | "pedido" | "liberado" };
+
+export const acesso = {
+  consultar: (): Promise<Acesso> => chamar("GET", "acesso"),
+  pedir: (): Promise<Acesso> => chamar("POST", "acesso"),
+};
+
+export const notificacoes = {
+  listar: (): Promise<Notificacoes> => chamar("GET", "notificacoes"),
+  marcarVistas: (): Promise<void> => chamar("POST", "notificacoes/vistas"),
+  responder: (id: number, resposta: "aceitar" | "recusar"): Promise<void> =>
+    chamar("POST", `notificacoes/pedidos/${id}/${resposta}`),
+};
+
 export const convites = {
   listar: (): Promise<Convidado[]> => chamar("GET", "convidados"),
   adicionar: (email: string): Promise<void> => chamar("POST", "convidados", { email }),
   editar: (id: number, email: string): Promise<void> => chamar("PUT", `convidados/${id}`, { email }),
   remover: (id: number): Promise<void> => chamar("DELETE", `convidados/${id}`),
 };
+
+/** O servidor reconheceu a pessoa, mas ela não está na lista de convidados. */
+export class SemConvite extends Error {}
 
 /** Faz a requisição e lança um Error com mensagem pronta para mostrar na tela. */
 async function chamar<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
@@ -98,6 +116,7 @@ async function chamar<T>(metodo: string, caminho: string, corpo?: unknown): Prom
 
   // Se o Express estiver desligado, o Vite responde um erro que não é JSON.
   const dados = await resposta.json().catch(() => null);
+  if (resposta.status === 403) throw new SemConvite(dados?.erro);
   if (!resposta.ok || dados === null) {
     throw new Error(dados?.erro ?? "O servidor não respondeu. Ele está ligado?");
   }

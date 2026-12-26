@@ -81,6 +81,9 @@ export function Inicio({ mes = mesAtual(), cartoes, objetivos, onMudarReservas }
           />
         </div>
       )}
+      <a className="ajuda" href={endereco("ajuda")} aria-label="Como funciona" title="Como funciona">
+        ?
+      </a>
     </>
   );
 }

@@ -282,8 +282,123 @@ button[type="submit"]:hover,
   font-weight: 600;
 }
 
-.marca {
+/* Nome do app e sino: no alto do início, no celular */
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0 1rem;
+}
+
+.topo > p {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.topo + .menu + main {
+  padding-top: 0.75rem;
+}
+
+.topo.so-no-pc {
   display: none;
+}
+
+.topo.so-no-pc + .menu + main {
+  padding-top: 1.25rem;
+}
+
+.notificacoes {
+  position: relative;
+}
+
+.notificacoes > button {
+  position: relative;
+}
+
+.contador {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.1rem;
+  min-width: 1.15rem;
+  padding: 0 0.25rem;
+  color: var(--sobre-destaque);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  background: var(--destaque);
+  border-radius: 1rem;
+}
+
+.notificacoes .painel {
+  position: absolute;
+  top: 100%;
+  right: 0.5rem;
+  z-index: 2;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(32rem, 70vh);
+  margin: 0.25rem 0 0;
+  overflow-y: auto;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 35%);
+}
+
+.notificacoes ul {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.notificacoes li {
+  padding: 0.6rem 0;
+}
+
+.notificacoes li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.notificacoes li p {
+  margin: 0.1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.notificacoes small {
+  color: var(--suave);
+}
+
+.notificacoes .acoes {
+  margin-top: 0.5rem;
+}
+
+.nova {
+  padding: 0.05rem 0.45rem;
+  color: var(--sobre-destaque);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--destaque);
+  border-radius: 1rem;
+}
+
+.ajuda {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(var(--menu-embaixo) + 1rem);
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--sobre-destaque);
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: var(--destaque);
+  border-radius: 50%;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 30%);
+}
+
+/* Espaço para o botão não cobrir o último item da lista. */
+main:has(.ajuda) {
+  padding-bottom: 5.5rem;
 }
 
 /* Início */
@@ -937,6 +1052,11 @@ button[type="submit"]:hover,
   margin: 0.5rem 0 1.5rem;
 }
 
+.entrar .painel {
+  max-width: 28rem;
+  margin: 1.5rem auto;
+}
+
 .cartao {
   max-width: 34rem;
   margin: 4vh auto 0;
@@ -1075,8 +1195,30 @@ button[type="submit"]:hover,
     padding: 0 0 0 14rem;
   }
 
-  main {
+  main,
+  .topo + .menu + main {
     padding: 2rem 2rem 4rem;
+  }
+
+  .topo,
+  .topo.so-no-pc {
+    position: fixed;
+    inset: 1rem auto auto 0;
+    z-index: 2;
+    display: flex;
+    width: 14rem;
+    padding: 0 0.75rem 0 1.5rem;
+  }
+
+  /* No PC o sino fica à esquerda, então a lista abre para a direita. */
+  .notificacoes .painel {
+    right: auto;
+    left: 0;
+  }
+
+  .ajuda {
+    right: 1.5rem;
+    bottom: 1.5rem;
   }
 
   .menu {
@@ -1085,16 +1227,9 @@ button[type="submit"]:hover,
     gap: 0.25rem;
     width: 14rem;
     height: auto;
-    padding: 1.5rem 0.75rem;
+    padding: 4.5rem 0.75rem 1.5rem;
     border-top: 0;
     border-right: 1px solid var(--borda);
-  }
-
-  .marca {
-    display: block;
-    margin: 0 0 1rem 0.75rem;
-    font-size: 1.25rem;
-    font-weight: 700;
   }
 
   .menu a {

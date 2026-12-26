@@ -5,6 +5,7 @@ const TRACOS = {
   faturas: "M3 6h18v12.5H3zM3 10.5h18M6.5 15h4",
   estatisticas: "M4 20h16M7 20v-7M12 20V5M17 20v-10",
   perfil: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
+  sino: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4",
   anterior: "m14.5 6-6 6 6 6",
   proximo: "m9.5 6 6 6-6 6",
   corrigir: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7 17 10.5",

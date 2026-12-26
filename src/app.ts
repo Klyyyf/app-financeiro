@@ -1,5 +1,10 @@
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
-import express, { type ErrorRequestHandler, type Express, type Response } from "express";
+import express, {
+  type ErrorRequestHandler,
+  type Express,
+  type RequestHandler,
+  type Response,
+} from "express";
 import type { Banco } from "./banco.ts";
 import { listarCartoes } from "./cartoes.ts";
 import {
@@ -22,8 +27,10 @@ import type { Login } from "./login.ts";
 import { ligarAoObjetivo, listarObjetivos, objetivoSemSaldo } from "./reservas.ts";
 import { guardarRegra, listarRegras } from "./regras.ts";
 import { resumirAno } from "./resumo.ts";
+import { rotasAcesso } from "./rotasAcesso.ts";
 import { rotasCartoes } from "./rotasCartoes.ts";
 import { rotasConvidados } from "./rotasConvidados.ts";
+import { rotasNotificacoes } from "./rotasNotificacoes.ts";
 import { rotasReservas } from "./rotasReservas.ts";
 import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
@@ -49,6 +56,9 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
   // Rotas de entrar, sair e consultar a sessão, prontas do Better Auth. Ficam
   // antes do express.json() porque ele mesmo lê o corpo da requisição.
   app.all("/api/auth/*splat", toNodeHandler(login));
+
+  // Também antes da checagem, porque quem usa ainda não pode entrar.
+  app.use("/api/acesso", rotasAcesso(banco, login, dono));
 
   // Daqui para baixo, só passa quem tem uma sessão válida no cookie e continua
   // na lista. Assim, tirar alguém dela vale na hora, mesmo já tendo entrado.
@@ -76,14 +86,8 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
   });
 
   // Esconder o botão não protege nada: quem barra os outros é o servidor.
-  app.use(
-    "/api/convidados",
-    (_req, res, next) => {
-      if (res.locals.ehDono) next();
-      else res.status(403).json({ erro: "Só o dono do app gerencia os convites." });
-    },
-    rotasConvidados(banco, dono),
-  );
+  app.use("/api/convidados", soDono, rotasConvidados(banco, dono));
+  app.use("/api/notificacoes", rotasNotificacoes(banco, soDono));
 
   app.use("/api/cartoes", rotasCartoes(banco));
   app.use("/api/reservas", rotasReservas(banco));
@@ -261,6 +265,11 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
   app.use(tratarErro);
   return app;
 }
+
+const soDono: RequestHandler = (_req, res, next) => {
+  if (res.locals.ehDono) next();
+  else res.status(403).json({ erro: "Só o dono do app gerencia os convites." });
+};
 
 /** Calcula o "hoje" de quem está usando. Devolve null se o fuso não existir. */
 function lerHoje(agora: Date, fuso: unknown): string | null {
