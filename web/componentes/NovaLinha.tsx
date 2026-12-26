@@ -2,30 +2,34 @@ import { type SyntheticEvent, useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
 import { dataDaVirada } from "../../src/faturas.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
+import { ehReserva } from "../../src/lerLinha.ts";
+import type { Objetivo } from "../../src/reservas.ts";
 import { criar, mensagemDe } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 
 type Props = {
   cartoes: Cartao[];
+  objetivos: Objetivo[] | null;
   onSalvar: (salvo: LancamentoSalvo) => void;
 };
 
-export function NovaLinha({ cartoes, onSalvar }: Props) {
+export function NovaLinha({ cartoes, objetivos, onSalvar }: Props) {
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [ultimo, setUltimo] = useState<LancamentoSalvo | null>(null);
+  const [retorno, setRetorno] = useState<string | null>(null);
 
   async function enviar(evento: SyntheticEvent) {
     evento.preventDefault();
     if (salvando) return;
     setSalvando(true);
     setErro(null);
-    setUltimo(null);
+    setRetorno(null);
     try {
       const salvo = await criar(texto);
       setTexto("");
-      setUltimo(salvo);
+      const novo = objetivos?.every((o) => o.id !== salvo.objetivoId) ?? false;
+      setRetorno(resumo(salvo, cartoes, novo));
       onSalvar(salvo);
     } catch (e) {
       setErro(mensagemDe(e));
@@ -54,20 +58,25 @@ export function NovaLinha({ cartoes, onSalvar }: Props) {
         <button type="submit">Salvar</button>
       </div>
       <p id="linha-retorno" className={erro ? "erro" : "dica"} aria-live="polite">
-        {erro ?? (ultimo ? resumo(ultimo, cartoes) : "Para um ganho, comece com +. Exemplo: +3000 salário")}
+        {erro ?? retorno ?? "Para um ganho, comece com +. Exemplo: +3000 salário"}
       </p>
     </form>
   );
 }
 
 /** Mostra como a linha foi entendida, para um engano aparecer na hora. */
-function resumo(l: LancamentoSalvo, cartoes: Cartao[]): string {
+function resumo(l: LancamentoSalvo, cartoes: Cartao[], objetivoNovo: boolean): string {
   const valor = formatarCentavos(l.valorCentavos);
+  if (ehReserva(l)) {
+    const nome = objetivoNovo ? `${l.descricao} (objetivo novo)` : l.descricao;
+    return `${l.tipo === "reserva" ? "Reserva" : "Retirada"} salva: ${nome}, ${valor}, ${formatarData(l.data)}`;
+  }
   const partes = [
     l.descricao,
     l.parcela ? `${l.parcela.total}x de ${valor}` : valor,
     formatarData(l.data),
   ];
+  if (l.categoria) partes.push(l.categoria);
   if (l.formaPagamento) partes.push(l.formaPagamento);
   const cartao = cartoes.find((c) => c.id === l.cartaoId);
   if (cartao && l.fatura) {

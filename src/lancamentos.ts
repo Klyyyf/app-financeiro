@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Banco } from "./banco.ts";
-import type { Lancamento } from "./lerLinha.ts";
+import type { Categoria, Lancamento } from "./lerLinha.ts";
 import { somarMeses } from "./mes.ts";
 import { parcelar } from "./parcelar.ts";
 
@@ -9,14 +9,23 @@ export type LancamentoSalvo = Lancamento & { id: number };
 export type Totais = {
   ganhosCentavos: number;
   gastosCentavos: number;
+  /** O que foi guardado menos o que foi retirado. Fica negativo se saiu mais. */
+  reservadoCentavos: number;
+  /** O que sobrou para usar: o dinheiro guardado já está descontado. */
   saldoCentavos: number;
 };
 
 /** A parte que vai cifrada. Tipo e data ficam legíveis, para o banco filtrar. */
 type Conteudo = Omit<Lancamento, "tipo" | "data">;
 
-/** Lançamentos gravados antes dos cartões não têm estes campos. */
-const SEM_CARTAO = { cartaoId: null, fatura: null, parcela: null };
+/** Campos que faltam nos lançamentos gravados antes de eles existirem. */
+const CAMPOS_NOVOS = {
+  cartaoId: null,
+  fatura: null,
+  parcela: null,
+  categoria: null,
+  objetivoId: null,
+};
 
 type Linha = Pick<LancamentoSalvo, "id" | "tipo" | "data"> & { conteudo: string };
 
@@ -89,10 +98,72 @@ async function listarPeriodo(
      ORDER BY lancamentos.data DESC, id DESC`,
     [usuarioId, inicio, duracao],
   );
-  return linhas.map(({ conteudo, ...linha }) => ({
-    ...linha,
-    ...lerConteudo(banco, usuarioId, conteudo),
-  }));
+  return linhas.map((linha) => abrir(banco, usuarioId, linha));
+}
+
+/** Lista as reservas e retiradas de todos os meses. */
+export async function listarReservas(banco: Banco, usuarioId: string): Promise<LancamentoSalvo[]> {
+  const linhas = await banco.consultar<Linha>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo
+     FROM lancamentos
+     WHERE usuario_id = $1 AND tipo IN ('reserva', 'retirada')`,
+    [usuarioId],
+  );
+  return linhas.map((linha) => abrir(banco, usuarioId, linha));
+}
+
+/** Devolve null quando o lançamento não existe. */
+export async function buscar(
+  banco: Banco,
+  usuarioId: string,
+  id: number,
+): Promise<LancamentoSalvo | null> {
+  const [linha] = await banco.consultar<Linha>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo
+     FROM lancamentos
+     WHERE id = $1 AND usuario_id = $2`,
+    [id, usuarioId],
+  );
+  return linha ? abrir(banco, usuarioId, linha) : null;
+}
+
+function abrir(banco: Banco, usuarioId: string, { conteudo, ...linha }: Linha): LancamentoSalvo {
+  return { ...linha, ...lerConteudo(banco, usuarioId, conteudo) };
+}
+
+/**
+ * Muda a categoria de um gasto e das outras parcelas da mesma compra. Devolve
+ * false quando ele não existe ou não é um gasto.
+ */
+export async function mudarCategoria(
+  banco: Banco,
+  usuarioId: string,
+  id: number,
+  categoria: Categoria | null,
+): Promise<boolean> {
+  const linhas = await banco.consultar<{ id: number; conteudo: string }>(
+    `SELECT id, conteudo FROM lancamentos
+     WHERE usuario_id = $2 AND tipo = 'gasto'
+       AND (id = $1 OR compra = (SELECT compra FROM lancamentos WHERE id = $1 AND usuario_id = $2))`,
+    [id, usuarioId],
+  );
+  if (!linhas.some((l) => l.id === id)) return false;
+
+  const novos = linhas.map(({ conteudo }) =>
+    banco.cifra.cifrar(
+      JSON.stringify({ ...lerConteudo(banco, usuarioId, conteudo), categoria }),
+      usuarioId,
+    ),
+  );
+  // O unnest transforma as duas listas numa tabela, para mudar todas as
+  // parcelas num comando só.
+  await banco.consultar(
+    `UPDATE lancamentos SET conteudo = novos.conteudo
+     FROM unnest($2::integer[], $3::text[]) AS novos (id, conteudo)
+     WHERE lancamentos.id = novos.id AND usuario_id = $1`,
+    [usuarioId, linhas.map((l) => l.id), novos],
+  );
+  return true;
 }
 
 /** Corrige um lançamento, ou só uma parcela. Devolve null quando ele não existe. */
@@ -136,13 +207,15 @@ export async function excluir(banco: Banco, usuarioId: string, id: number): Prom
 
 /** Soma aqui, e não no SQL, porque o banco não consegue ler os valores. */
 export function somar(lancamentos: Lancamento[]): Totais {
-  let ganhosCentavos = 0;
-  let gastosCentavos = 0;
-  for (const { tipo, valorCentavos } of lancamentos) {
-    if (tipo === "ganho") ganhosCentavos += valorCentavos;
-    else gastosCentavos += valorCentavos;
-  }
-  return { ganhosCentavos, gastosCentavos, saldoCentavos: ganhosCentavos - gastosCentavos };
+  const somas = { gasto: 0, ganho: 0, reserva: 0, retirada: 0 };
+  for (const { tipo, valorCentavos } of lancamentos) somas[tipo] += valorCentavos;
+  const reservadoCentavos = somas.reserva - somas.retirada;
+  return {
+    ganhosCentavos: somas.ganho,
+    gastosCentavos: somas.gasto,
+    reservadoCentavos,
+    saldoCentavos: somas.ganho - somas.gasto - reservadoCentavos,
+  };
 }
 
 function cifrarConteudo(banco: Banco, usuarioId: string, lancamento: Lancamento): string {
@@ -151,5 +224,5 @@ function cifrarConteudo(banco: Banco, usuarioId: string, lancamento: Lancamento)
 }
 
 function lerConteudo(banco: Banco, usuarioId: string, conteudo: string): Conteudo {
-  return { ...SEM_CARTAO, ...JSON.parse(banco.cifra.decifrar(conteudo, usuarioId)) };
+  return { ...CAMPOS_NOVOS, ...JSON.parse(banco.cifra.decifrar(conteudo, usuarioId)) };
 }

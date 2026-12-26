@@ -20,6 +20,8 @@ test("lê a linha completa", () => {
     cartaoId: null,
     fatura: null,
     parcela: null,
+    categoria: null,
+    objetivoId: null,
   });
 });
 
@@ -183,5 +185,50 @@ describe("cartões e parcelas", () => {
 
   test.each(["10 bala 0x crédito", "0,05 bala 10x crédito"])("recusa %s", (linha) => {
     expect(lerLinha(linha, HOJE)).toMatchObject({ ok: false });
+  });
+});
+
+describe("categorias", () => {
+  test.each([
+    ["120 mercado essencial", "mercado", "essencial"],
+    ["60 cinema não essencial ontem", "cinema", "não essencial"],
+    ["60 cinema NAO ESSENCIAL pix", "cinema", "não essencial"],
+    ["60 cinema", "cinema", null],
+    // Só a última conta, então dá para escrever a palavra na descrição.
+    ["30 óleo essencial não essencial", "óleo essencial", "não essencial"],
+  ])("%s", (linha, descricao, categoria) => {
+    expect(ler(linha)).toMatchObject({ descricao, categoria });
+  });
+
+  test("não atrapalha o cartão nem as parcelas", () => {
+    const nubank: Cartao = { id: 1, nome: "nubank", diaVirada: 5, diaVencimento: null, principal: true };
+    expect(lerLinha("1200 tv 10x crédito essencial nubank", HOJE, [nubank])).toMatchObject({
+      parcelas: 10,
+      lancamento: { descricao: "tv", cartaoId: 1, categoria: "essencial" },
+    });
+  });
+
+  test("ganhos não têm categoria", () => {
+    expect(ler("+50 bônus essencial")).toMatchObject({ descricao: "bônus essencial", categoria: null });
+  });
+});
+
+describe("reservas", () => {
+  test.each([
+    ["200 reserva viagem", "reserva", "viagem", HOJE],
+    ["200 Reserva para a viagem ontem", "reserva", "a viagem", "2026-12-22"],
+    ["100 retirada da casa nova pix", "retirada", "casa nova", HOJE],
+    ["+100 retirada viagem", "retirada", "viagem", HOJE],
+    ["50 reserva dinheiro", "reserva", "dinheiro", HOJE],
+  ])("%s", (linha, tipo, descricao, data) => {
+    expect(ler(linha)).toMatchObject({ tipo, descricao, data, formaPagamento: null });
+  });
+
+  test("só vale logo depois do valor", () => {
+    expect(ler("300 hotel reserva")).toMatchObject({ tipo: "gasto", descricao: "hotel reserva" });
+  });
+
+  test.each(["200 reserva", "200 retirada ontem", `200 reserva ${"a".repeat(31)}`])("recusa %s", (linha) => {
+    expect(lerLinha(linha, HOJE)).toMatchObject({ ok: false, erro: expect.stringContaining("objetivo") });
   });
 });

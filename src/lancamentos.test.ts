@@ -33,6 +33,8 @@ function exemplo(mudancas: Partial<Lancamento> = {}): Lancamento {
     cartaoId: null,
     fatura: null,
     parcela: null,
+    categoria: null,
+    objetivoId: null,
     ...mudancas,
   };
 }
@@ -113,12 +115,13 @@ test("soma ganhos e gastos separados", () => {
   expect(somar(lancamentos)).toEqual({
     ganhosCentavos: 300000,
     gastosCentavos: 3600,
+    reservadoCentavos: 0,
     saldoCentavos: 296400,
   });
 });
 
 test("sem lançamentos, a soma é zero", () => {
-  expect(somar([])).toEqual({ ganhosCentavos: 0, gastosCentavos: 0, saldoCentavos: 0 });
+  expect(somar([])).toEqual({ ganhosCentavos: 0, gastosCentavos: 0, reservadoCentavos: 0, saldoCentavos: 0 });
 });
 
 describe("outro usuário", () => {

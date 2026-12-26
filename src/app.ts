@@ -3,22 +3,26 @@ import express, { type ErrorRequestHandler, type Express, type Response } from "
 import type { Banco } from "./banco.ts";
 import { listarCartoes } from "./cartoes.ts";
 import {
+  buscar,
   corrigir,
   excluir,
   listarDaFatura,
   listarDoAno,
   listarDoMes,
+  mudarCategoria,
   salvar,
   somar,
 } from "./lancamentos.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
-import { lerLinha } from "./lerLinha.ts";
+import { CATEGORIAS, ehReserva, lerLinha } from "./lerLinha.ts";
 import { podeEntrar } from "./convidados.ts";
 import { lerId } from "./lerId.ts";
 import type { Login } from "./login.ts";
+import { ligarAoObjetivo, listarObjetivos, objetivoSemSaldo } from "./reservas.ts";
 import { resumirAno } from "./resumo.ts";
 import { rotasCartoes } from "./rotasCartoes.ts";
 import { rotasConvidados } from "./rotasConvidados.ts";
+import { rotasReservas } from "./rotasReservas.ts";
 import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
@@ -80,6 +84,7 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
   );
 
   app.use("/api/cartoes", rotasCartoes(banco));
+  app.use("/api/reservas", rotasReservas(banco));
 
   app.get("/api/faturas/:cartao/:fatura", async (req, res) => {
     const { fatura } = req.params;
@@ -111,7 +116,16 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    const { lancamento, parcelas } = resultado;
+    const { parcelas } = resultado;
+    let { lancamento } = resultado;
+    if (ehReserva(lancamento)) {
+      const ligacao = await ligarAoObjetivo(banco, usuarioDe(res), lancamento);
+      if (!ligacao.ok) {
+        res.status(400).json({ erro: ligacao.erro });
+        return;
+      }
+      lancamento = ligacao.lancamento;
+    }
     res.status(201).json(await salvar(banco, usuarioDe(res), lancamento, parcelas));
   });
 
@@ -136,23 +150,67 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
 
   app.put("/api/lancamentos/:id", async (req, res) => {
     const id = lerId(req.params.id);
-    const resultado = validarLancamento(req.body, await listarCartoes(banco, usuarioDe(res)));
+    const usuarioId = usuarioDe(res);
+    const atual = id === null ? null : await buscar(banco, usuarioId, id);
+    if (atual === null) {
+      res.status(404).json(NAO_ENCONTRADO);
+      return;
+    }
+    const objetivos = await listarObjetivos(banco, usuarioId);
+    const resultado = validarLancamento(req.body, await listarCartoes(banco, usuarioId), objetivos);
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    const corrigido =
-      id === null ? null : await corrigir(banco, usuarioDe(res), id, resultado.lancamento);
+    const { lancamento } = resultado;
+    if (ehReserva(atual) !== ehReserva(lancamento)) {
+      res.status(400).json({ erro: "Para trocar um gasto por uma reserva, exclua e lance de novo." });
+      return;
+    }
+    const semSaldo = objetivoSemSaldo(objetivos, atual, lancamento);
+    if (semSaldo) {
+      res.status(400).json({ erro: `Não há tanto guardado em ${semSaldo.nome}.` });
+      return;
+    }
+    const corrigido = await corrigir(banco, usuarioId, atual.id, lancamento);
     if (corrigido === null) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
+    // A categoria é da compra, então vale para todas as parcelas.
+    if (corrigido.parcela && corrigido.categoria !== atual.categoria) {
+      await mudarCategoria(banco, usuarioId, corrigido.id, corrigido.categoria);
+    }
     res.json(corrigido);
+  });
+
+  app.put("/api/lancamentos/:id/categoria", async (req, res) => {
+    const id = lerId(req.params.id);
+    const categoria = CATEGORIAS.find((c) => c === req.body?.categoria) ?? null;
+    if (categoria === null && req.body?.categoria !== null) {
+      res.status(400).json({ erro: "Categoria desconhecida." });
+      return;
+    }
+    if (id === null || !(await mudarCategoria(banco, usuarioDe(res), id, categoria))) {
+      res.status(404).json(NAO_ENCONTRADO);
+      return;
+    }
+    res.status(204).end();
   });
 
   app.delete("/api/lancamentos/:id", async (req, res) => {
     const id = lerId(req.params.id);
-    if (id === null || !(await excluir(banco, usuarioDe(res), id))) {
+    const usuarioId = usuarioDe(res);
+    const atual = id === null ? null : await buscar(banco, usuarioId, id);
+    if (atual && ehReserva(atual)) {
+      const semSaldo = objetivoSemSaldo(await listarObjetivos(banco, usuarioId), atual, null);
+      if (semSaldo) {
+        const erro = `Parte desse valor já foi retirada de ${semSaldo.nome}. Exclua a retirada antes.`;
+        res.status(400).json({ erro });
+        return;
+      }
+    }
+    if (atual === null || !(await excluir(banco, usuarioId, atual.id))) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }

@@ -4,6 +4,7 @@ import { formatarCentavos, formatarData } from "../formato.ts";
 import { mesAtual, somarAnos } from "../mes.ts";
 import { endereco, trocarPeriodo } from "../rota.ts";
 import { useDados } from "../useDados.ts";
+import { GraficoCategorias } from "./GraficoCategorias.tsx";
 import { GraficoMensal } from "./GraficoMensal.tsx";
 import { SeletorPeriodo } from "./SeletorPeriodo.tsx";
 
@@ -43,6 +44,7 @@ function Graficos({ resumo }: { resumo: ResumoDoAno }) {
     <>
       {/* A key volta a leitura para o ano inteiro quando o ano muda. */}
       <GraficoMensal key={resumo.ano} resumo={resumo} />
+      {gastosPorPagamento.length > 0 && <GraficoCategorias key={`c${resumo.ano}`} resumo={resumo} />}
       {gastosPorPagamento.length > 0 && (
         <div className="lado-a-lado">
           <section className="painel">

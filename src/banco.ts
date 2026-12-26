@@ -118,6 +118,18 @@ const MIGRACOES: Migracao[] = [
   );
   CREATE INDEX cartoes_usuario ON cartoes (usuario_id);
   ALTER TABLE lancamentos ADD COLUMN compra UUID;`,
+
+  // Dinheiro guardado e retirado. O nome e a meta do objetivo vão cifrados.
+  `ALTER TABLE lancamentos
+    DROP CONSTRAINT lancamentos_tipo_check,
+    ADD CONSTRAINT lancamentos_tipo_check
+      CHECK (tipo IN ('gasto', 'ganho', 'reserva', 'retirada'));
+  CREATE TABLE objetivos (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    usuario_id TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
+    conteudo TEXT NOT NULL
+  );
+  CREATE INDEX objetivos_usuario ON objetivos (usuario_id);`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */

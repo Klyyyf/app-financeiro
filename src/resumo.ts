@@ -3,11 +3,24 @@ import type { Lancamento } from "./lerLinha.ts";
 
 const QUANTOS_MAIORES = 5;
 
-export type ResumoDoMes = { mes: string; quantidade: number; totais: Totais };
+/** Quanto dos gastos, em centavos, está em cada categoria. */
+export type GastosPorCategoria = {
+  essencial: number;
+  naoEssencial: number;
+  semCategoria: number;
+};
+
+export type ResumoDoMes = {
+  mes: string;
+  quantidade: number;
+  totais: Totais;
+  categorias: GastosPorCategoria;
+};
 
 export type ResumoDoAno = {
   ano: string;
   totais: Totais;
+  categorias: GastosPorCategoria;
   /** Sempre doze, de janeiro a dezembro, mesmo sem lançamentos. */
   meses: ResumoDoMes[];
   /** Do maior para o menor. A forma é null nos gastos sem pagamento informado. */
@@ -20,7 +33,7 @@ export function resumirAno(ano: string, lancamentos: LancamentoSalvo[]): ResumoD
   const meses = Array.from({ length: 12 }, (_, indice) => {
     const mes = `${ano}-${String(indice + 1).padStart(2, "0")}`;
     const doMes = lancamentos.filter((l) => l.data.startsWith(mes));
-    return { mes, quantidade: doMes.length, totais: somar(doMes) };
+    return { mes, quantidade: doMes.length, totais: somar(doMes), categorias: porCategoria(doMes) };
   });
 
   const gastos = lancamentos.filter((l) => l.tipo === "gasto");
@@ -32,6 +45,7 @@ export function resumirAno(ano: string, lancamentos: LancamentoSalvo[]): ResumoD
   return {
     ano,
     totais: somar(lancamentos),
+    categorias: porCategoria(lancamentos),
     meses,
     gastosPorPagamento: [...porForma]
       .map(([forma, centavos]) => ({ forma, centavos }))
@@ -40,4 +54,15 @@ export function resumirAno(ano: string, lancamentos: LancamentoSalvo[]): ResumoD
       .sort((a, b) => b.valorCentavos - a.valorCentavos)
       .slice(0, QUANTOS_MAIORES),
   };
+}
+
+function porCategoria(lancamentos: LancamentoSalvo[]): GastosPorCategoria {
+  const somas = { essencial: 0, naoEssencial: 0, semCategoria: 0 };
+  for (const { tipo, categoria, valorCentavos } of lancamentos) {
+    if (tipo !== "gasto") continue;
+    if (categoria === "essencial") somas.essencial += valorCentavos;
+    else if (categoria === "não essencial") somas.naoEssencial += valorCentavos;
+    else somas.semCategoria += valorCentavos;
+  }
+  return somas;
 }

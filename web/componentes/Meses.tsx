@@ -53,6 +53,11 @@ function Mes({ resumo: { mes, quantidade, totais } }: { resumo: ResumoDoMes }) {
             <span className="detalhe">
               <small>Gastos</small> {formatarCentavos(totais.gastosCentavos)}
             </span>
+            {totais.reservadoCentavos !== 0 && (
+              <span className="detalhe reservado">
+                <small>Reservado</small> {formatarCentavos(totais.reservadoCentavos)}
+              </span>
+            )}
             <span className={totais.saldoCentavos < 0 ? "valor negativo" : "valor"}>
               <small>Saldo</small> {formatarCentavos(totais.saldoCentavos)}
             </span>

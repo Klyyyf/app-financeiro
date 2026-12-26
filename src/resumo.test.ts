@@ -14,6 +14,8 @@ function exemplo(mudancas: Partial<LancamentoSalvo>): LancamentoSalvo {
     cartaoId: null,
     fatura: null,
     parcela: null,
+    categoria: null,
+    objetivoId: null,
     ...mudancas,
   };
 }
@@ -29,11 +31,12 @@ test("separa os totais por mês e soma o ano", () => {
   expect(meses[0]).toEqual({
     mes: "2026-01",
     quantidade: 2,
-    totais: { ganhosCentavos: 300010, gastosCentavos: 20, saldoCentavos: 299990 },
+    totais: { ganhosCentavos: 300010, gastosCentavos: 20, reservadoCentavos: 0, saldoCentavos: 299990 },
+    categorias: { essencial: 0, naoEssencial: 0, semCategoria: 20 },
   });
   expect(meses[1]!.quantidade).toBe(0);
   expect(meses[11]!.totais.saldoCentavos).toBe(-5);
-  expect(totais).toEqual({ ganhosCentavos: 300010, gastosCentavos: 25, saldoCentavos: 299985 });
+  expect(totais).toEqual({ ganhosCentavos: 300010, gastosCentavos: 25, reservadoCentavos: 0, saldoCentavos: 299985 });
 });
 
 test("soma os gastos por forma de pagamento, do maior para o menor, sem os ganhos", () => {
@@ -58,4 +61,25 @@ test("lista só os cinco maiores gastos", () => {
     exemplo({ tipo: "ganho", valorCentavos: 100 }),
   ]);
   expect(maioresGastos.map((l) => l.valorCentavos)).toEqual([9, 8, 7, 5, 3]);
+});
+
+test("separa os gastos por categoria e desconta do saldo só o que ficou guardado", () => {
+  const { categorias, totais, meses } = resumirAno("2026", [
+    exemplo({ categoria: "essencial", valorCentavos: 100 }),
+    exemplo({ categoria: "não essencial", valorCentavos: 30 }),
+    exemplo({ valorCentavos: 7 }),
+    exemplo({ tipo: "ganho", valorCentavos: 1000 }),
+    exemplo({ tipo: "reserva", valorCentavos: 500 }),
+    exemplo({ tipo: "retirada", valorCentavos: 200, data: "2026-04-01" }),
+  ]);
+
+  expect(categorias).toEqual({ essencial: 100, naoEssencial: 30, semCategoria: 7 });
+  expect(totais).toEqual({
+    ganhosCentavos: 1000,
+    gastosCentavos: 137,
+    reservadoCentavos: 300,
+    saldoCentavos: 563,
+  });
+  // Num mês que só teve retirada, o dinheiro volta para o saldo.
+  expect(meses[3]!.totais).toMatchObject({ reservadoCentavos: -200, saldoCentavos: 200 });
 });

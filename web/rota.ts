@@ -7,6 +7,7 @@ export const TELAS = [
   "estatisticas",
   "perfil",
   "cartoes",
+  "reservas",
   "convites",
   "ajuda",
 ] as const;

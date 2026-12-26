@@ -18,6 +18,12 @@ export function Totais({ totais }: { totais: TotaisDoMes }) {
         <dt>Gastos</dt>
         <dd className="gasto">{formatarCentavos(totais.gastosCentavos)}</dd>
       </div>
+      {totais.reservadoCentavos !== 0 && (
+        <div>
+          <dt>Reservado</dt>
+          <dd>{formatarCentavos(totais.reservadoCentavos)}</dd>
+        </div>
+      )}
     </dl>
   );
 }
