@@ -2,15 +2,15 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import express, { type Express } from "express";
-import { criarApp } from "./app.ts";
 import { abrirLocal, abrirServidor } from "./banco.ts";
+import { criarCifra } from "./cifra.ts";
 import { lerConfig } from "./config.ts";
-import { dataDeHoje } from "./dataDeHoje.ts";
-import { criarLogin } from "./login.ts";
+import { prepararApp } from "./preparar.ts";
 
 const ENDERECO = "127.0.0.1";
 
-const { porta, url, urlBanco, pastaBanco, tela, segredo, google } = lerConfig(process.env);
+const config = lerConfig(process.env);
+const { porta, url, urlBanco, pastaBanco } = config;
 const abrir = process.argv.includes("--abrir");
 
 // Ocupa a porta antes de abrir o banco: dois processos na mesma pasta de dados
@@ -29,12 +29,14 @@ try {
   process.exit();
 }
 
-const banco = urlBanco ? await abrirServidor(urlBanco) : await abrirLocal(pastaBanco);
-const login = criarLogin({ banco, url, segredo, google });
-const app = criarApp(banco, login, dataDeHoje);
+const cifra = criarCifra(config.chaveDados);
+const banco = urlBanco
+  ? await abrirServidor(urlBanco, cifra)
+  : await abrirLocal(cifra, pastaBanco);
+const app = prepararApp(banco, config);
 
 // Entrega a tela compilada por "npm run build".
-app.use(express.static(tela));
+app.use(express.static(config.tela));
 avisarPronto(app);
 
 console.log(`API em http://${ENDERECO}:${porta}, tela em ${url}`);

@@ -84,6 +84,18 @@ button[type="submit"],
   color: var(--suave);
 }
 
+a {
+  color: var(--destaque);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 3rem;
+}
+
 .entrar {
   padding-top: 18vh;
   text-align: center;

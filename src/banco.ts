@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import type { Pool } from "pg";
+import type { Cifra } from "./cifra.ts";
 
 /**
  * O que o app precisa de um banco PostgreSQL, sem depender de onde ele roda.
@@ -14,13 +15,17 @@ export type Banco = {
   fechar(): Promise<void>;
   /** Conexões no formato do driver `pg`, que é o que o Better Auth usa. */
   pool: Pool;
+  /** Cifra o conteúdo dos lançamentos antes de gravar. */
+  cifra: Cifra;
 };
+
+type Migracao = string | ((banco: Banco) => Promise<string>);
 
 /**
  * Mudanças na estrutura do banco, em ordem. Cada uma roda uma única vez.
  * Nunca edite uma que já rodou: acrescente outra no fim da lista.
  */
-const MIGRACOES = [
+const MIGRACOES: Migracao[] = [
   `CREATE TABLE lancamentos (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tipo TEXT NOT NULL CHECK (tipo IN ('gasto', 'ganho')),
@@ -86,13 +91,30 @@ const MIGRACOES = [
     ADD COLUMN usuario_id TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE;
   DROP INDEX lancamentos_data;
   CREATE INDEX lancamentos_usuario_data ON lancamentos (usuario_id, data);`,
+
+  cifrarLancamentos,
+
+  // Tentativas de login por IP, também do Better Auth.
+  `CREATE TABLE "rateLimit" (
+    "id" TEXT PRIMARY KEY,
+    "key" TEXT NOT NULL UNIQUE,
+    "count" INTEGER NOT NULL,
+    "lastRequest" BIGINT NOT NULL
+  )`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */
-export async function abrirServidor(url: string): Promise<Banco> {
+export async function abrirServidor(
+  url: string,
+  cifra: Cifra,
+  { reaproveitar = true } = {},
+): Promise<Banco> {
   const { default: pg } = await import("pg");
   // O pool reaproveita conexões, porque abrir uma a cada requisição é lento.
-  const pool = new pg.Pool({ connectionString: url });
+  const pool = new pg.Pool({
+    connectionString: exigirCertificado(url),
+    maxUses: reaproveitar ? undefined : 1,
+  });
   // Sem isto, a queda de uma conexão parada derrubaria o app inteiro.
   pool.on("error", (erro) => console.error("Conexão perdida com o banco:", erro.message));
 
@@ -104,11 +126,20 @@ export async function abrirServidor(url: string): Promise<Banco> {
     },
     fechar: () => pool.end(),
     pool,
+    cifra,
   });
 }
 
+/**
+ * Troca "require" por "verify-full", que confere se o servidor é mesmo o do
+ * banco. O driver já trata os dois como iguais, mas avisa que isso vai mudar.
+ */
+function exigirCertificado(url: string): string {
+  return url.replace(/([?&]sslmode=)require\b/, "$1verify-full");
+}
+
 /** Abre um PostgreSQL dentro do próprio Node. Sem pasta, fica só na memória. */
-export async function abrirLocal(pasta?: string): Promise<Banco> {
+export async function abrirLocal(cifra: Cifra, pasta?: string): Promise<Banco> {
   const { PGlite } = await import("@electric-sql/pglite");
   if (pasta) mkdirSync(pasta, { recursive: true });
   const pglite = await PGlite.create(pasta);
@@ -121,6 +152,7 @@ export async function abrirLocal(pasta?: string): Promise<Banco> {
     },
     fechar: () => pglite.close(),
     pool: comoPool(pglite),
+    cifra,
   });
 }
 
@@ -141,22 +173,74 @@ function comoPool(pglite: PGlite): Pool {
 async function migrar(banco: Banco): Promise<Banco> {
   try {
     await banco.executar("CREATE TABLE IF NOT EXISTS migracoes (versao INTEGER PRIMARY KEY)");
-    const [linha] = await banco.consultar<{ versao: number }>(
-      "SELECT COALESCE(MAX(versao), 0) AS versao FROM migracoes",
-    );
-    const versao = linha?.versao ?? 0;
+    const versao = await lerVersao(banco);
     if (versao > MIGRACOES.length) {
       throw new Error("O banco foi criado por uma versão mais nova do app.");
     }
 
-    for (const [indice, sql] of MIGRACOES.entries()) {
+    for (const [indice, migracao] of MIGRACOES.entries()) {
       if (indice < versao) continue;
+      const sql = typeof migracao === "string" ? migracao : await migracao(banco);
       // Vão juntos para que a mudança e o registro dela entrem ou falhem juntos.
-      await banco.executar(`${sql}; INSERT INTO migracoes (versao) VALUES (${indice + 1})`);
+      try {
+        await banco.executar(`${sql}; INSERT INTO migracoes (versao) VALUES (${indice + 1})`);
+      } catch (erro) {
+        // Outra cópia do app pode ter feito esta mudança ao mesmo tempo.
+        if ((await lerVersao(banco)) <= indice) throw erro;
+      }
     }
+    await conferirChave(banco);
     return banco;
   } catch (erro) {
     await banco.fechar();
     throw erro;
+  }
+}
+
+async function lerVersao(banco: Banco): Promise<number> {
+  const [linha] = await banco.consultar<{ versao: number }>(
+    "SELECT COALESCE(MAX(versao), 0) AS versao FROM migracoes",
+  );
+  return linha!.versao;
+}
+
+/** Monta o SQL que troca as colunas legíveis pelo conteúdo cifrado. */
+async function cifrarLancamentos(banco: Banco): Promise<string> {
+  const antigos = await banco.consultar<{
+    id: number;
+    dono: string;
+    valor: string;
+    descricao: string;
+    forma: string | null;
+  }>(
+    `SELECT id, usuario_id AS dono, valor_centavos AS valor, descricao, forma_pagamento AS forma
+     FROM lancamentos`,
+  );
+  // O texto cifrado é base64, que não tem aspas, então pode ir direto no SQL.
+  const conversoes = antigos.map(({ id, dono, valor, descricao, forma }) => {
+    const conteudo = { valorCentavos: Number(valor), descricao, formaPagamento: forma };
+    const cifrado = banco.cifra.cifrar(JSON.stringify(conteudo), dono);
+    return `UPDATE lancamentos SET conteudo = '${cifrado}' WHERE id = ${id};`;
+  });
+
+  // O NOT NULL faz tudo ser desfeito se algum lançamento ficar sem converter.
+  return `ALTER TABLE lancamentos ADD COLUMN conteudo TEXT;
+    ${conversoes.join("\n")}
+    ALTER TABLE lancamentos ALTER COLUMN conteudo SET NOT NULL;
+    ALTER TABLE lancamentos DROP COLUMN valor_centavos, DROP COLUMN descricao, DROP COLUMN forma_pagamento;
+    CREATE TABLE conferencia_chave (id INTEGER PRIMARY KEY CHECK (id = 1), cifrado TEXT NOT NULL)`;
+}
+
+/** Impede que o app grave com uma chave diferente da que já está em uso. */
+async function conferirChave(banco: Banco): Promise<void> {
+  await banco.consultar(
+    "INSERT INTO conferencia_chave (id, cifrado) VALUES (1, $1) ON CONFLICT DO NOTHING",
+    [banco.cifra.cifrar("ok", "conferencia")],
+  );
+  const [linha] = await banco.consultar<{ cifrado: string }>("SELECT cifrado FROM conferencia_chave");
+  try {
+    banco.cifra.decifrar(linha!.cifrado, "conferencia");
+  } catch {
+    throw new Error("CHAVE_DADOS não é a chave usada neste banco. Use a original.");
   }
 }

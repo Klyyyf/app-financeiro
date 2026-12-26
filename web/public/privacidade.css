@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  line-height: 1.6;
+  color: light-dark(#1b2420, #e6ece9);
+  background: light-dark(#f4f6f5, #141816);
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h2 {
+  margin: 2rem 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+a {
+  color: light-dark(#17694a, #6fcfa3);
+}

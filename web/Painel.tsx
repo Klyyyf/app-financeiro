@@ -4,6 +4,7 @@ import { type DadosDoMes, listarMes, mensagemDe } from "./api.ts";
 import { Conta } from "./componentes/Conta.tsx";
 import { Lista } from "./componentes/Lista.tsx";
 import { NovaLinha } from "./componentes/NovaLinha.tsx";
+import { Rodape } from "./componentes/Rodape.tsx";
 import { SeletorMes } from "./componentes/SeletorMes.tsx";
 import { Totais } from "./componentes/Totais.tsx";
 import { Tutorial } from "./componentes/Tutorial.tsx";
@@ -64,6 +65,7 @@ export function Painel({ nome }: { nome: string }) {
           <Lista lancamentos={dados.lancamentos} onMudar={recarregar} />
         </>
       )}
+      <Rodape />
     </main>
   );
 }

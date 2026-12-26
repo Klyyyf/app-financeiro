@@ -9,6 +9,11 @@ export type Totais = {
   saldoCentavos: number;
 };
 
+/** A parte que vai cifrada. Tipo e data ficam legíveis, para o banco filtrar. */
+type Conteudo = Pick<Lancamento, "valorCentavos" | "descricao" | "formaPagamento">;
+
+type Linha = Pick<LancamentoSalvo, "id" | "tipo" | "data"> & { conteudo: string };
+
 // Toda função recebe o dono e filtra por ele no próprio SQL. Assim, usar o id
 // de um lançamento de outra pessoa dá o mesmo resultado de um que não existe.
 
@@ -19,10 +24,10 @@ export async function salvar(
 ): Promise<LancamentoSalvo> {
   // Os "$1" mantêm os valores separados do SQL, o que evita SQL injection.
   const [linha] = await banco.consultar<{ id: number }>(
-    `INSERT INTO lancamentos (tipo, valor_centavos, descricao, data, forma_pagamento, usuario_id)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO lancamentos (tipo, data, conteudo, usuario_id)
+     VALUES ($1, $2, $3, $4)
      RETURNING id`,
-    [...valores(lancamento), usuarioId],
+    [lancamento.tipo, lancamento.data, cifrarConteudo(banco, usuarioId, lancamento), usuarioId],
   );
   return { id: linha!.id, ...lancamento };
 }
@@ -34,18 +39,20 @@ export async function listarDoMes(
   mes: string,
 ): Promise<LancamentoSalvo[]> {
   // to_char devolve a data como texto. Sem ele, o driver criaria um Date no
-  // fuso do servidor, e o dia poderia mudar. As aspas preservam as maiúsculas.
-  const linhas = await banco.consultar<LancamentoSalvo>(
-    `SELECT id, tipo, valor_centavos AS "valorCentavos", descricao,
-            to_char(data, 'YYYY-MM-DD') AS data,
-            forma_pagamento AS "formaPagamento"
+  // fuso do servidor, e o dia poderia mudar.
+  const linhas = await banco.consultar<Linha>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo
      FROM lancamentos
-     WHERE ${DO_USUARIO_NO_MES}
+     WHERE usuario_id = $1
+       AND lancamentos.data >= $2::date
+       AND lancamentos.data < $2::date + INTERVAL '1 month'
      ORDER BY lancamentos.data DESC, id DESC`,
-    [usuarioId, primeiroDia(mes)],
+    [usuarioId, `${mes}-01`],
   );
-  // BIGINT chega como texto, porque pode passar do limite do number.
-  return linhas.map((l) => ({ ...l, valorCentavos: Number(l.valorCentavos) }));
+  return linhas.map(({ conteudo, ...linha }) => ({
+    ...linha,
+    ...(JSON.parse(banco.cifra.decifrar(conteudo, usuarioId)) as Conteudo),
+  }));
 }
 
 /** Devolve false quando o lançamento não existe. */
@@ -57,10 +64,10 @@ export async function corrigir(
 ): Promise<boolean> {
   const alterados = await banco.consultar(
     `UPDATE lancamentos
-     SET tipo = $1, valor_centavos = $2, descricao = $3, data = $4, forma_pagamento = $5
-     WHERE id = $6 AND usuario_id = $7
+     SET tipo = $1, data = $2, conteudo = $3
+     WHERE id = $4 AND usuario_id = $5
      RETURNING id`,
-    [...valores(lancamento), id, usuarioId],
+    [lancamento.tipo, lancamento.data, cifrarConteudo(banco, usuarioId, lancamento), id, usuarioId],
   );
   return alterados.length === 1;
 }
@@ -74,37 +81,19 @@ export async function excluir(banco: Banco, usuarioId: string, id: number): Prom
   return excluidos.length === 1;
 }
 
-export async function totaisDoMes(
-  banco: Banco,
-  usuarioId: string,
-  mes: string,
-): Promise<Totais> {
-  const [linha] = await banco.consultar<{ ganhos: string; gastos: string }>(
-    `SELECT COALESCE(SUM(CASE WHEN tipo = 'ganho' THEN valor_centavos ELSE 0 END), 0) AS ganhos,
-            COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN valor_centavos ELSE 0 END), 0) AS gastos
-     FROM lancamentos
-     WHERE ${DO_USUARIO_NO_MES}`,
-    [usuarioId, primeiroDia(mes)],
-  );
-  const ganhos = Number(linha!.ganhos);
-  const gastos = Number(linha!.gastos);
-
-  return {
-    ganhosCentavos: ganhos,
-    gastosCentavos: gastos,
-    saldoCentavos: ganhos - gastos,
-  };
+/** Soma aqui, e não no SQL, porque o banco não consegue ler os valores. */
+export function somar(lancamentos: Lancamento[]): Totais {
+  let ganhosCentavos = 0;
+  let gastosCentavos = 0;
+  for (const { tipo, valorCentavos } of lancamentos) {
+    if (tipo === "ganho") ganhosCentavos += valorCentavos;
+    else gastosCentavos += valorCentavos;
+  }
+  return { ganhosCentavos, gastosCentavos, saldoCentavos: ganhosCentavos - gastosCentavos };
 }
 
-/** Filtro por intervalo, que consegue usar o índice da coluna data. */
-const DO_USUARIO_NO_MES = `usuario_id = $1
-  AND lancamentos.data >= $2::date AND lancamentos.data < $2::date + INTERVAL '1 month'`;
-
-function primeiroDia(mes: string): string {
-  return `${mes}-01`;
-}
-
-/** Na mesma ordem das colunas usada no INSERT e no UPDATE. */
-function valores(l: Lancamento): unknown[] {
-  return [l.tipo, l.valorCentavos, l.descricao, l.data, l.formaPagamento];
+function cifrarConteudo(banco: Banco, usuarioId: string, lancamento: Lancamento): string {
+  const { valorCentavos, descricao, formaPagamento } = lancamento;
+  const conteudo: Conteudo = { valorCentavos, descricao, formaPagamento };
+  return banco.cifra.cifrar(JSON.stringify(conteudo), usuarioId);
 }

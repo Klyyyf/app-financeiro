@@ -1,14 +1,21 @@
 import { once } from "node:events";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { criarApp } from "./app.ts";
 import { abrirLocal, type Banco } from "./banco.ts";
 import { criarLogin } from "./login.ts";
+import { CIFRA } from "./testes/usuarios.ts";
+
+// 23/12 às 22h30 em São Paulo, quando em UTC já é dia 24.
+const AGORA = new Date("2026-12-24T01:30:00Z");
+const FUSO = "America/Sao_Paulo";
 
 let banco: Banco;
 let servidor: Server;
 let porta: number;
+// Mudar a lista durante um teste simula alguém que perdeu o convite.
+const convidados = new Set<string>();
 let cookieDaAna: string;
 let cookieDaBia: string;
 
@@ -16,20 +23,22 @@ let cookieDaBia: string;
 // Abrir o banco e criar contas é lento, então os testes dividem tudo, e só os
 // lançamentos são apagados a cada vez.
 beforeAll(async () => {
-  banco = await abrirLocal();
+  banco = await abrirLocal(CIFRA);
   // A porta precisa ser conhecida antes, porque faz parte do endereço do login.
   servidor = createServer().listen(0, "127.0.0.1");
   await once(servidor, "listening");
   porta = (servidor.address() as AddressInfo).port;
 
+  const url = `http://127.0.0.1:${porta}`;
   const login = criarLogin({
     banco,
-    url: `http://127.0.0.1:${porta}`,
+    url,
+    convidados,
     segredo: "NVq3tT0sYw8ZkR5uB1xLhC7mEaJ9dGfP",
     google: { id: "id-do-google", segredo: "segredo-do-google" },
     permitirSenha: true,
   });
-  servidor.on("request", criarApp(banco, login, () => "2026-12-23"));
+  servidor.on("request", criarApp({ banco, login, url, convidados, agora: () => AGORA }));
 
   cookieDaAna = await criarConta("ana");
   cookieDaBia = await criarConta("bia");
@@ -46,6 +55,7 @@ beforeEach(() => banco.executar("TRUNCATE lancamentos RESTART IDENTITY"));
 
 /** Cria uma conta e devolve o cookie da sessão, como o navegador guardaria. */
 async function criarConta(nome: string): Promise<string> {
+  convidados.add(`${nome}@exemplo.com`);
   const resposta = await fetch(`http://127.0.0.1:${porta}/api/auth/sign-up/email`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${porta}` },
@@ -75,15 +85,15 @@ const IFOOD = {
 };
 
 test("cria um lançamento a partir da linha", async () => {
-  expect(await chamar("POST", "", { linha: "35 ifood ontem crédito" })).toEqual({
+  expect(await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO })).toEqual({
     status: 201,
     corpo: { id: 1, ...IFOOD },
   });
 });
 
 test.each([
-  ["linha sem valor", { linha: "ifood" }, "Comece pelo valor"],
-  ["linha que não é texto", { linha: 35 }, "Envie a linha"],
+  ["linha sem valor", { linha: "ifood", fuso: FUSO }, "Comece pelo valor"],
+  ["linha que não é texto", { linha: 35, fuso: FUSO }, "Envie a linha"],
   ["corpo ausente", undefined, "Envie a linha"],
 ])("POST recusa %s", async (_nome, corpo, erro) => {
   expect(await chamar("POST", "", corpo)).toEqual({
@@ -103,8 +113,8 @@ test("JSON quebrado recebe 400", async () => {
 });
 
 test("devolve a lista e os totais do mês pedido", async () => {
-  await chamar("POST", "", { linha: "+3000 salário 30/11/2026" });
-  await chamar("POST", "", { linha: "35 ifood ontem crédito" });
+  await chamar("POST", "", { linha: "+3000 salário 30/11/2026", fuso: FUSO });
+  await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
 
   expect(await chamar("GET", "?mes=2026-12")).toEqual({
     status: 200,
@@ -116,8 +126,19 @@ test("devolve a lista e os totais do mês pedido", async () => {
   });
 });
 
-test("sem mês, usa o mês atual", async () => {
-  expect((await chamar("GET", "")).corpo.mes).toBe("2026-12");
+test.each([
+  ["America/Sao_Paulo", "2026-12-23"],
+  ["Asia/Tokyo", "2026-12-24"],
+])("em %s, hoje é %s", async (fuso, data) => {
+  expect((await chamar("POST", "", { linha: "35 ifood", fuso })).corpo.data).toBe(data);
+});
+
+test.each([undefined, 3, "Lua/Cratera"])("recusa o fuso %j", async (fuso) => {
+  expect((await chamar("POST", "", { linha: "35 ifood", fuso })).status).toBe(400);
+});
+
+test("recusa a lista sem mês", async () => {
+  expect((await chamar("GET", "")).status).toBe(400);
 });
 
 test.each(["2026-13", "0000-12", "12/2026", "%25"])("recusa o mês %s", async (mes) => {
@@ -125,11 +146,11 @@ test.each(["2026-13", "0000-12", "12/2026", "%25"])("recusa o mês %s", async (m
 });
 
 test("corrige um lançamento", async () => {
-  await chamar("POST", "", { linha: "35 ifood ontem crédito" });
+  await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
   const novo = { ...IFOOD, valorCentavos: 4000, formaPagamento: null };
 
   expect(await chamar("PUT", "/1", novo)).toEqual({ status: 200, corpo: { id: 1, ...novo } });
-  expect((await chamar("GET", "")).corpo.lancamentos).toEqual([{ id: 1, ...novo }]);
+  expect((await chamar("GET", "?mes=2026-12")).corpo.lancamentos).toEqual([{ id: 1, ...novo }]);
 });
 
 test.each([
@@ -142,10 +163,10 @@ test.each([
   ["data em outro formato", { data: "22/12/2026" }],
   ["forma de pagamento", { formaPagamento: "cheque" }],
 ])("PUT recusa %s inválido", async (_nome, mudanca) => {
-  await chamar("POST", "", { linha: "35 ifood ontem crédito" });
+  await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
 
   expect((await chamar("PUT", "/1", { ...IFOOD, ...mudanca })).status).toBe(400);
-  expect((await chamar("GET", "")).corpo.lancamentos).toEqual([{ id: 1, ...IFOOD }]);
+  expect((await chamar("GET", "?mes=2026-12")).corpo.lancamentos).toEqual([{ id: 1, ...IFOOD }]);
 });
 
 test.each(["/99", "/abc", "/99999999999"])("PUT em %s responde 404", async (caminho) => {
@@ -167,12 +188,12 @@ test("recusa requisições feitas por outro domínio", async () => {
 
 describe("DELETE", () => {
   test("exclui o lançamento e responde 204 sem corpo", async () => {
-    await chamar("POST", "", { linha: "35 ifood ontem crédito" });
-    await chamar("POST", "", { linha: "10 café" });
+    await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
+    await chamar("POST", "", { linha: "10 café", fuso: FUSO });
 
     expect(await chamar("DELETE", "/1")).toEqual({ status: 204, corpo: null });
 
-    const { lancamentos } = (await chamar("GET", "")).corpo;
+    const { lancamentos } = (await chamar("GET", "?mes=2026-12")).corpo;
     expect(lancamentos).toMatchObject([{ id: 2, descricao: "café" }]);
   });
 
@@ -191,40 +212,40 @@ describe("login", () => {
     ["PUT", "/1"],
     ["DELETE", "/1"],
   ])("%s sem sessão responde 401", async (metodo, caminho) => {
-    const corpo = metodo === "GET" ? undefined : { linha: "35 ifood" };
+    const corpo = metodo === "GET" ? undefined : { linha: "35 ifood", fuso: FUSO };
     expect((await chamar(metodo, caminho, corpo, "")).status).toBe(401);
   });
 
   test("recusa um cookie adulterado", async () => {
     const adulterado = cookieDaAna.replace(/=./, (c) => (c === "=A" ? "=B" : "=A"));
-    expect((await chamar("GET", "", undefined, adulterado)).status).toBe(401);
+    expect((await chamar("GET", "?mes=2026-12", undefined, adulterado)).status).toBe(401);
   });
 
   test("um usuário não vê, corrige nem exclui os lançamentos do outro", async () => {
-    await chamar("POST", "", { linha: "35 ifood ontem crédito" });
+    await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
 
-    expect((await chamar("GET", "", undefined, cookieDaBia)).corpo.lancamentos).toEqual([]);
+    expect((await chamar("GET", "?mes=2026-12", undefined, cookieDaBia)).corpo.lancamentos).toEqual([]);
     expect((await chamar("PUT", "/1", IFOOD, cookieDaBia)).status).toBe(404);
     expect((await chamar("DELETE", "/1", undefined, cookieDaBia)).status).toBe(404);
-    expect((await chamar("GET", "")).corpo.lancamentos).toEqual([{ id: 1, ...IFOOD }]);
+    expect((await chamar("GET", "?mes=2026-12")).corpo.lancamentos).toEqual([{ id: 1, ...IFOOD }]);
   });
 
   test("ignora um dono enviado no corpo", async () => {
-    const { id } = (await chamar("POST", "", { linha: "35 ifood", usuarioId: "bia" })).corpo;
+    const { id } = (await chamar("POST", "", { linha: "35 ifood", fuso: FUSO, usuarioId: "bia" })).corpo;
     await chamar("PUT", `/${id}`, { ...IFOOD, usuarioId: "bia" });
-    expect((await chamar("GET", "")).corpo.lancamentos).toHaveLength(1);
+    expect((await chamar("GET", "?mes=2026-12")).corpo.lancamentos).toHaveLength(1);
   });
 
   test("sair encerra a sessão no servidor", async () => {
     const cookie = await criarConta("caio");
-    expect((await chamar("GET", "", undefined, cookie)).status).toBe(200);
+    expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(200);
 
     await fetch(`http://127.0.0.1:${porta}/api/auth/sign-out`, {
       method: "POST",
       headers: { Cookie: cookie, Origin: `http://127.0.0.1:${porta}` },
     });
 
-    expect((await chamar("GET", "", undefined, cookie)).status).toBe(401);
+    expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(401);
   });
 
   test("entrar com o Google leva à página dele, com o endereço de volta certo", async () => {
@@ -262,5 +283,106 @@ describe("login", () => {
     });
 
     expect(await usuario()).toMatchObject({ name: "Davi", apresentado: true });
+  });
+
+  test("perder o convite corta o acesso na hora", async () => {
+    const cookie = await criarConta("eva");
+    convidados.delete("eva@exemplo.com");
+    expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(403);
+  });
+
+  test("excluir a conta apaga a pessoa e os lançamentos dela", async () => {
+    const cookie = await criarConta("fabio");
+    await chamar("POST", "", { linha: "35 ifood", fuso: FUSO }, cookie);
+    await chamar("POST", "", { linha: "10 café", fuso: FUSO });
+
+    const resposta = await fetch(`http://127.0.0.1:${porta}/api/auth/delete-user`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookie,
+        Origin: `http://127.0.0.1:${porta}`,
+      },
+      body: "{}",
+    });
+
+    expect(resposta.status).toBe(200);
+    expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(401);
+    // Sobra só o café da Ana.
+    expect(await banco.consultar("SELECT id FROM lancamentos")).toEqual([{ id: 2 }]);
+  });
+});
+
+test("manda os cabeçalhos de proteção e não revela o Express", async () => {
+  const { headers } = await fetch(`http://127.0.0.1:${porta}/api/lancamentos`);
+  expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(headers.get("x-content-type-options")).toBe("nosniff");
+  expect(headers.get("x-powered-by")).toBeNull();
+});
+
+describe("volta do Google", () => {
+  const fetchReal = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = fetchReal;
+  });
+
+  /** Percorre o login inteiro, trocando só o servidor do Google por um falso. */
+  async function entrarComGoogle(email: string) {
+    const url = `http://127.0.0.1:${porta}`;
+    const parte = (dados: object) => Buffer.from(JSON.stringify(dados)).toString("base64url");
+    let nonce: string | null = null;
+    globalThis.fetch = async (alvo, opcoes) => {
+      if (!String(alvo).startsWith("https://oauth2.googleapis.com/token")) {
+        return fetchReal(alvo, opcoes);
+      }
+      const pessoa = {
+        iss: "https://accounts.google.com",
+        aud: "id-do-google",
+        sub: email,
+        email,
+        email_verified: true,
+        name: email,
+        nonce,
+        exp: Math.floor(Date.now() / 1000) + 600,
+      };
+      const id_token = `${parte({ alg: "RS256" })}.${parte(pessoa)}.assinatura`;
+      return Response.json({ access_token: "token-do-google", id_token, token_type: "Bearer" });
+    };
+
+    const ida = await fetch(`${url}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: url },
+      body: JSON.stringify({ provider: "google", callbackURL: "/", errorCallbackURL: "/" }),
+    });
+    const google = new URL((await ida.json()).url).searchParams;
+    nonce = google.get("nonce");
+    const cookie = ida.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const volta = await fetch(
+      `${url}/api/auth/callback/google?code=x&state=${google.get("state")}`,
+      { headers: { Cookie: cookie }, redirect: "manual" },
+    );
+    return {
+      destino: volta.headers.get("location"),
+      cookie: volta.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "),
+    };
+  }
+
+  test("deixa entrar quem foi convidado, sem guardar o token do Google aberto", async () => {
+    convidados.add("gabi@exemplo.com");
+    const { destino, cookie } = await entrarComGoogle("Gabi@exemplo.com");
+
+    expect(destino).toBe("/");
+    expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(200);
+    const [conta] = await banco.consultar<{ accessToken: string }>(
+      `SELECT "accessToken" FROM "account" WHERE "providerId" = 'google'`,
+    );
+    expect(conta!.accessToken).not.toContain("token-do-google");
+  });
+
+  test("barra quem não foi convidado, sem gravar nada dele", async () => {
+    const { destino } = await entrarComGoogle("intruso@exemplo.com");
+
+    expect(destino).toContain("error=SEM_CONVITE");
+    expect(await banco.consultar(`SELECT id FROM "user" WHERE email LIKE 'intruso%'`)).toEqual([]);
   });
 });

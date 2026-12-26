@@ -1,32 +1,44 @@
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler, type Express, type Response } from "express";
 import type { Banco } from "./banco.ts";
-import { corrigir, excluir, listarDoMes, salvar, totaisDoMes } from "./lancamentos.ts";
+import { corrigir, excluir, listarDoMes, salvar, somar } from "./lancamentos.ts";
+import { dataDeHoje } from "./dataDeHoje.ts";
 import { lerLinha } from "./lerLinha.ts";
-import type { Login } from "./login.ts";
+import { foiConvidado, type Login } from "./login.ts";
+import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
 const NAO_ENCONTRADO = { erro: "Lançamento não encontrado." };
 
+type Opcoes = {
+  banco: Banco;
+  login: Login;
+  url: string;
+  convidados: ReadonlySet<string>;
+  agora: () => Date;
+};
+
 /** Monta as rotas. O que elas usam vem de fora para facilitar os testes. */
-export function criarApp(banco: Banco, login: Login, hoje: () => string): Express {
+export function criarApp({ banco, login, url, convidados, agora }: Opcoes): Express {
   const app = express();
 
-  // Impede que um site aberto no navegador alcance a API usando outro domínio.
-  app.use((req, res, next) => {
-    if (req.hostname === "127.0.0.1" || req.hostname === "localhost") next();
-    else res.status(403).json({ erro: "Acesso permitido apenas neste computador." });
-  });
+  app.disable("x-powered-by");
+  app.use(proteger(url));
 
   // Rotas de entrar, sair e consultar a sessão, prontas do Better Auth. Ficam
   // antes do express.json() porque ele mesmo lê o corpo da requisição.
   app.all("/api/auth/*splat", toNodeHandler(login));
 
-  // Daqui para baixo, só passa quem tem uma sessão válida no cookie.
+  // Daqui para baixo, só passa quem tem uma sessão válida no cookie e continua
+  // na lista. Assim, tirar alguém dela vale na hora, mesmo já tendo entrado.
   app.use("/api/lancamentos", async (req, res, next) => {
     const sessao = await login.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (sessao === null) {
       res.status(401).json({ erro: "Entre na sua conta para continuar." });
+      return;
+    }
+    if (!foiConvidado(convidados, sessao.user.email)) {
+      res.status(403).json({ erro: "Este app é só para convidados." });
       return;
     }
     res.locals.usuarioId = sessao.user.id;
@@ -42,7 +54,12 @@ export function criarApp(banco: Banco, login: Login, hoje: () => string): Expres
       res.status(400).json({ erro: "Envie a linha de texto do lançamento." });
       return;
     }
-    const resultado = lerLinha(linha, hoje());
+    const hoje = lerHoje(agora(), req.body.fuso);
+    if (hoje === null) {
+      res.status(400).json({ erro: "Fuso horário desconhecido." });
+      return;
+    }
+    const resultado = lerLinha(linha, hoje);
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
@@ -51,16 +68,13 @@ export function criarApp(banco: Banco, login: Login, hoje: () => string): Expres
   });
 
   app.get("/api/lancamentos", async (req, res) => {
-    const mes = req.query.mes ?? hoje().slice(0, 7);
+    const { mes } = req.query;
     if (typeof mes !== "string" || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
       res.status(400).json({ erro: "O mês precisa estar no formato AAAA-MM." });
       return;
     }
-    const [totais, lancamentos] = await Promise.all([
-      totaisDoMes(banco, usuarioDe(res), mes),
-      listarDoMes(banco, usuarioDe(res), mes),
-    ]);
-    res.json({ mes, totais, lancamentos });
+    const lancamentos = await listarDoMes(banco, usuarioDe(res), mes);
+    res.json({ mes, totais: somar(lancamentos), lancamentos });
   });
 
   app.put("/api/lancamentos/:id", async (req, res) => {
@@ -88,6 +102,16 @@ export function criarApp(banco: Banco, login: Login, hoje: () => string): Expres
 
   app.use(tratarErro);
   return app;
+}
+
+/** Calcula o "hoje" de quem está usando. Devolve null se o fuso não existir. */
+function lerHoje(agora: Date, fuso: unknown): string | null {
+  if (typeof fuso !== "string") return null;
+  try {
+    return dataDeHoje(agora, fuso);
+  } catch {
+    return null;
+  }
 }
 
 /** Id de quem fez a requisição, colocado em res.locals pela checagem de sessão. */
