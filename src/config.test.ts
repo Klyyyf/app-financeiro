@@ -15,7 +15,6 @@ test("PORTA troca a porta", () => {
   expect(lerConfig({ PORTA: "3211" }).porta).toBe(3211);
 });
 
-// EXERCÍCIO: apague o ".skip" para ligar este teste.
-test.skip("BANCO troca o arquivo, a partir da raiz do projeto", () => {
+test("BANCO troca o arquivo, a partir da raiz do projeto", () => {
   expect(lerConfig({ BANCO: "dados/dev.db" }).banco).toBe(join(RAIZ, "dados", "dev.db"));
 });

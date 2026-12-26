@@ -12,8 +12,7 @@ export type Config = {
 export function lerConfig(env: NodeJS.ProcessEnv): Config {
   return {
     porta: Number(env.PORTA ?? 3210),
-    // EXERCÍCIO: use env.BANCO quando existir, como na porta.
-    banco: resolve(RAIZ, "dados/financeiro.db"),
+    banco: resolve(RAIZ, env.BANCO ?? "dados/financeiro.db"),
     tela: join(RAIZ, "dist"),
   };
 }
