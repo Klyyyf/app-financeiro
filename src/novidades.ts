@@ -15,7 +15,7 @@ export const NOVIDADES: readonly Novidade[] = [
     id: 4,
     data: "2026-12-26",
     titulo: "Filtros",
-    texto: "No Início, abra Filtrar para achar gastos por descrição, categoria ou pagamento.",
+    texto: "No Início, abra Filtrar para achar gastos por descrição, categoria, pagamento ou só os essenciais.",
   },
   {
     id: 3,

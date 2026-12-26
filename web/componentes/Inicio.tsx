@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
 import { somarMeses } from "../../src/mes.ts";
 import type { Objetivo } from "../../src/reservas.ts";
-import { listarMes } from "../api.ts";
+import { categorias, listarMes } from "../api.ts";
 import { contarFiltros, filtrar, SEM_FILTRO } from "../filtro.ts";
 import { formatarCentavos, formatarMes } from "../formato.ts";
 import { mesAtual } from "../mes.ts";
@@ -25,9 +25,10 @@ type Props = {
 
 export function Inicio({ mes = mesAtual(), cartoes, objetivos, onMudarReservas }: Props) {
   const { dados, erro, carregando, recarregar } = useDados(mes, listarMes);
+  const { dados: essenciais } = useDados("categorias", categorias.listar);
   // Continua valendo ao trocar de mês, para comparar um com o outro.
   const [filtro, setFiltro] = useState(SEM_FILTRO);
-  const achados = filtrar(dados?.lancamentos ?? [], filtro);
+  const achados = filtrar(dados?.lancamentos ?? [], filtro, essenciais);
   const mudarMes = (quantidade: number) => trocarPeriodo("inicio", somarMeses(mes, quantidade));
 
   function mudou() {
@@ -66,7 +67,12 @@ export function Inicio({ mes = mesAtual(), cartoes, objetivos, onMudarReservas }
           <Totais totais={dados.totais} />
           {objetivos && <AtalhoReservas objetivos={objetivos} />}
           {dados.lancamentos.length > 0 && (
-            <Filtros filtro={filtro} achados={achados} onMudar={setFiltro} />
+            <Filtros
+              filtro={filtro}
+              achados={achados}
+              comEssenciais={essenciais !== null}
+              onMudar={setFiltro}
+            />
           )}
           <Lista
             lancamentos={achados}

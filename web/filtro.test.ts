@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { ESSENCIAIS_PADRAO } from "../src/categorias.ts";
 import type { LancamentoSalvo } from "../src/lancamentos.ts";
 import { contarFiltros, type Filtro, filtrar, SEM_FILTRO } from "./filtro.ts";
 
@@ -25,11 +26,22 @@ test.each<[Partial<Filtro>, number[]]>([
   [{ texto: " PAO " }, [1]],
   [{ categoria: "Mercado" }, [1]],
   [{ categoria: "Outros" }, [3]],
+  [{ categoria: "essenciais" }, [1]],
+  [{ categoria: "não essenciais" }, [2]],
   [{ pagamento: "pix" }, [1, 3]],
   [{ pagamento: "nenhum" }, [2, 4]],
   [{ pagamento: "pix", categoria: "Outros", texto: "pad" }, [3]],
 ])("filtra por %j", (filtro, ids) => {
-  expect(filtrar(LISTA, { ...SEM_FILTRO, ...filtro }).map((l) => l.id)).toEqual(ids);
+  const achados = filtrar(LISTA, { ...SEM_FILTRO, ...filtro }, ESSENCIAIS_PADRAO);
+  expect(achados.map((l) => l.id)).toEqual(ids);
+});
+
+test("essencial é o que a pessoa definiu", () => {
+  const essenciais = { ...ESSENCIAIS_PADRAO, Mercado: null, Lazer: true };
+  const achar = (categoria: Filtro["categoria"]) =>
+    filtrar(LISTA, { ...SEM_FILTRO, categoria }, essenciais).map((l) => l.id);
+  expect(achar("essenciais")).toEqual([2]);
+  expect(achar("não essenciais")).toEqual([]);
 });
 
 test("conta só os filtros preenchidos", () => {

@@ -8,10 +8,12 @@ type Props = {
   filtro: Filtro;
   /** O que passou no filtro, para mostrar quantos são e a soma. */
   achados: LancamentoSalvo[];
+  /** Sem saber o que é essencial, as duas opções não aparecem. */
+  comEssenciais: boolean;
   onMudar: (filtro: Filtro) => void;
 };
 
-export function Filtros({ filtro, achados, onMudar }: Props) {
+export function Filtros({ filtro, achados, comEssenciais, onMudar }: Props) {
   const quantos = contarFiltros(filtro);
   const gastosCentavos = achados
     .filter((l) => l.tipo === "gasto")
@@ -36,9 +38,17 @@ export function Filtros({ filtro, achados, onMudar }: Props) {
             onChange={(e) => onMudar({ ...filtro, categoria: e.target.value as Filtro["categoria"] })}
           >
             <option value="">todas</option>
-            {CATEGORIAS.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+            {comEssenciais && (
+              <>
+                <option>essenciais</option>
+                <option>não essenciais</option>
+              </>
+            )}
+            <optgroup label="Uma categoria">
+              {CATEGORIAS.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </optgroup>
           </select>
         </label>
         <label>
