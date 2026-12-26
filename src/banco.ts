@@ -1,4 +1,6 @@
 import { mkdirSync } from "node:fs";
+import type { PGlite } from "@electric-sql/pglite";
+import type { Pool } from "pg";
 
 /**
  * O que o app precisa de um banco PostgreSQL, sem depender de onde ele roda.
@@ -10,6 +12,8 @@ export type Banco = {
   /** Roda vários comandos sem parâmetros. Se um falhar, nenhum vale. */
   executar(sql: string): Promise<void>;
   fechar(): Promise<void>;
+  /** Conexões no formato do driver `pg`, que é o que o Better Auth usa. */
+  pool: Pool;
 };
 
 /**
@@ -26,6 +30,62 @@ const MIGRACOES = [
     forma_pagamento TEXT
   );
   CREATE INDEX lancamentos_data ON lancamentos (data);`,
+
+  // Tabelas do Better Auth, com os nomes que ele espera. O SQL foi gerado por
+  // ele (getMigrations) e copiado aqui para o banco ter um histórico só.
+  `CREATE TABLE "user" (
+    "id" TEXT PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL UNIQUE,
+    "emailVerified" BOOLEAN NOT NULL,
+    "image" TEXT,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "apresentado" BOOLEAN NOT NULL DEFAULT false
+  );
+  CREATE TABLE "session" (
+    "id" TEXT PRIMARY KEY,
+    "expiresAt" TIMESTAMPTZ NOT NULL,
+    "token" TEXT NOT NULL UNIQUE,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ NOT NULL,
+    "ipAddress" TEXT,
+    "userAgent" TEXT,
+    "userId" TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE
+  );
+  CREATE TABLE "account" (
+    "id" TEXT PRIMARY KEY,
+    "accountId" TEXT NOT NULL,
+    "providerId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
+    "accessToken" TEXT,
+    "refreshToken" TEXT,
+    "idToken" TEXT,
+    "accessTokenExpiresAt" TIMESTAMPTZ,
+    "refreshTokenExpiresAt" TIMESTAMPTZ,
+    "scope" TEXT,
+    "password" TEXT,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ NOT NULL
+  );
+  CREATE TABLE "verification" (
+    "id" TEXT PRIMARY KEY,
+    "identifier" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "expiresAt" TIMESTAMPTZ NOT NULL,
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX "session_userId_idx" ON "session" ("userId");
+  CREATE INDEX "account_userId_idx" ON "account" ("userId");
+  CREATE INDEX "verification_identifier_idx" ON "verification" ("identifier");`,
+
+  // Cada lançamento passa a ter dono. Se houver algum sem dono, a migração
+  // falha inteira em vez de apagar ou adivinhar.
+  `ALTER TABLE lancamentos
+    ADD COLUMN usuario_id TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE;
+  DROP INDEX lancamentos_data;
+  CREATE INDEX lancamentos_usuario_data ON lancamentos (usuario_id, data);`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */
@@ -43,6 +103,7 @@ export async function abrirServidor(url: string): Promise<Banco> {
       await pool.query(sql);
     },
     fechar: () => pool.end(),
+    pool,
   });
 }
 
@@ -59,7 +120,22 @@ export async function abrirLocal(pasta?: string): Promise<Banco> {
       await pglite.exec(sql);
     },
     fechar: () => pglite.close(),
+    pool: comoPool(pglite),
   });
+}
+
+/** Dá ao PGlite a cara de um pool do `pg`, só com o que o Better Auth usa. */
+function comoPool(pglite: PGlite): Pool {
+  const query = async (sql: string, parametros?: unknown[]) => {
+    const { rows, affectedRows } = await pglite.query(sql, parametros);
+    return { rows, rowCount: affectedRows, command: sql.trimStart().split(/\s/)[0]?.toUpperCase() };
+  };
+  const pool = {
+    query,
+    connect: async () => ({ query, release() {} }),
+    end: () => pglite.close(),
+  };
+  return pool as unknown as Pool;
 }
 
 async function migrar(banco: Banco): Promise<Banco> {

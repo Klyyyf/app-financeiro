@@ -6,11 +6,11 @@ import { criarApp } from "./app.ts";
 import { abrirLocal, abrirServidor } from "./banco.ts";
 import { lerConfig } from "./config.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
+import { criarLogin } from "./login.ts";
 
 const ENDERECO = "127.0.0.1";
 
-const { porta, urlBanco, pastaBanco, tela } = lerConfig(process.env);
-const url = `http://${ENDERECO}:${porta}`;
+const { porta, url, urlBanco, pastaBanco, tela, segredo, google } = lerConfig(process.env);
 const abrir = process.argv.includes("--abrir");
 
 // Ocupa a porta antes de abrir o banco: dois processos na mesma pasta de dados
@@ -30,13 +30,14 @@ try {
 }
 
 const banco = urlBanco ? await abrirServidor(urlBanco) : await abrirLocal(pastaBanco);
-const app = criarApp(banco, dataDeHoje);
+const login = criarLogin({ banco, url, segredo, google });
+const app = criarApp(banco, login, dataDeHoje);
 
 // Entrega a tela compilada por "npm run build".
 app.use(express.static(tela));
 avisarPronto(app);
 
-console.log(`Servidor em ${url}`);
+console.log(`API em http://${ENDERECO}:${porta}, tela em ${url}`);
 console.log(urlBanco ? "Banco no servidor PostgreSQL" : `Banco em ${pastaBanco}`);
 if (abrir) abrirNavegador();
 
