@@ -89,7 +89,8 @@ export function Reservas({ objetivos, onMudar }: Props) {
       )}
       <p className="dica">
         No início, escreva 200 reserva {objetivos[0]?.nome ?? "viagem"} para guardar e 100 retirada{" "}
-        {objetivos[0]?.nome ?? "viagem"} para tirar. Um nome novo cria o objetivo.
+        {objetivos[0]?.nome ?? "viagem"} para tirar. Se o dinheiro acabou de
+        chegar, comece com +, e o saldo não muda. Um nome novo cria o objetivo.
       </p>
     </>
   );

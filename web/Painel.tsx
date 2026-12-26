@@ -54,7 +54,7 @@ export function Painel({ nome, email }: Props) {
       case "meses":
         return <Meses ano={periodo} />;
       case "estatisticas":
-        return <Estatisticas ano={periodo} />;
+        return <Estatisticas periodo={periodo} />;
       case "faturas":
         return cartoes && <Faturas periodo={periodo} cartoes={cartoes} />;
       case "cartoes":

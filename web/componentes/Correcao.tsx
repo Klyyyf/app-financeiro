@@ -29,6 +29,7 @@ export function Correcao({ lancamento, cartoes, objetivos, onSalvar, onCancelar 
   const [forma, setForma] = useState(lancamento.formaPagamento);
   const [categoria, setCategoria] = useState(lancamento.categoria);
   const [objetivoId, setObjetivoId] = useState(lancamento.objetivoId);
+  const [recebido, setRecebido] = useState(lancamento.recebido);
   const [cartaoId, setCartaoId] = useState(lancamento.cartaoId);
   // null deixa a fatura por conta do cálculo, que muda com a data e o cartão.
   const [faturaEscolhida, setFaturaEscolhida] = useState(lancamento.fatura);
@@ -60,6 +61,7 @@ export function Correcao({ lancamento, cartoes, objetivos, onSalvar, onCancelar 
         parcela: lancamento.parcela,
         categoria: tipo === "gasto" ? categoria : null,
         objetivoId,
+        recebido: tipo === "reserva" && recebido,
       });
       onSalvar();
     } catch (e) {
@@ -179,6 +181,16 @@ export function Correcao({ lancamento, cartoes, objetivos, onSalvar, onCancelar 
               </option>
             ))}
           </select>
+        </label>
+      )}
+      {tipo === "reserva" && (
+        <label className="marcar">
+          <input
+            type="checkbox"
+            checked={recebido}
+            onChange={(e) => setRecebido(e.target.checked)}
+          />
+          Recebi direto na reserva, sem tirar do saldo
         </label>
       )}
       {lancamento.parcela && (

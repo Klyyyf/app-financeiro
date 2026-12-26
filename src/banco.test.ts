@@ -34,6 +34,7 @@ test("cria a pasta, mantém os lançamentos ao reabrir e recusa outra chave ou v
     parcela: null,
     categoria: "Restaurantes",
     objetivoId: null,
+    recebido: false,
   });
   await primeiro.fechar();
 

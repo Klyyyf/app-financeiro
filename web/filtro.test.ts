@@ -12,6 +12,7 @@ const base = {
   parcela: null,
   categoria: null,
   objetivoId: null,
+  recebido: false,
 };
 const LISTA: LancamentoSalvo[] = [
   { ...base, id: 1, tipo: "gasto", descricao: "Pão", categoria: "Mercado", formaPagamento: "pix" },

@@ -26,7 +26,7 @@ import { lerId } from "./lerId.ts";
 import type { Login } from "./login.ts";
 import { ligarAoObjetivo, listarObjetivos, objetivoSemSaldo } from "./reservas.ts";
 import { guardarRegra, listarRegras } from "./regras.ts";
-import { resumirAno } from "./resumo.ts";
+import { resumirAno, resumirMes } from "./resumo.ts";
 import { rotasAcesso } from "./rotasAcesso.ts";
 import { rotasCartoes } from "./rotasCartoes.ts";
 import { rotasConvidados } from "./rotasConvidados.ts";
@@ -160,6 +160,19 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
       listarRegras(banco, usuarioDe(res)),
     ]);
     res.json(resumirAno(ano, lancamentos, essenciais));
+  });
+
+  app.get("/api/resumo/:mes", async (req, res) => {
+    const { mes } = req.params;
+    if (!MES.test(mes)) {
+      res.status(400).json({ erro: "O mês precisa estar no formato AAAA-MM." });
+      return;
+    }
+    const [lancamentos, { essenciais }] = await Promise.all([
+      listarDoMes(banco, usuarioDe(res), mes),
+      listarRegras(banco, usuarioDe(res)),
+    ]);
+    res.json(resumirMes(mes, lancamentos, essenciais));
   });
 
   app.put("/api/lancamentos/:id", async (req, res) => {

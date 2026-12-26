@@ -42,7 +42,7 @@ const PASSOS = [
   {
     titulo: "Categorias e reservas",
     texto:
-      "O app escolhe a categoria de cada gasto pela descrição. Se errar, toque nela na lista e escolha outra: ele aprende para a próxima. Para guardar dinheiro, escreva reserva e o objetivo. Para usar o que guardou, escreva retirada.",
+      "O app escolhe a categoria de cada gasto pela descrição. Se errar, toque nela na lista e escolha outra: ele aprende para a próxima. Para guardar dinheiro do saldo, escreva reserva e o objetivo. Se ele acabou de chegar, comece com +. Para usar o que guardou, escreva retirada.",
     exemplo: "200 reserva viagem",
   },
   {
@@ -121,7 +121,10 @@ function Experimento({ exemplo, cartoes }: { exemplo: string; cartoes?: Cartao[]
         <dl>
           <div>
             <dt>Tipo</dt>
-            <dd>{resultado.lancamento.tipo}</dd>
+            <dd>
+              {resultado.lancamento.tipo}
+              {resultado.lancamento.recebido && ", sem mexer no saldo"}
+            </dd>
           </div>
           <div>
             <dt>Valor</dt>

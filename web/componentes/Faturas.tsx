@@ -40,7 +40,7 @@ export function Faturas({ cartoes, periodo = "" }: Props) {
   return (
     <>
       <h1>Faturas</h1>
-      <nav className="cartoes" aria-label="Cartões">
+      <nav className="opcoes" aria-label="Cartões">
         {cartoes.map((c) => (
           <a
             key={c.id}

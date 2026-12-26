@@ -29,6 +29,7 @@ export function validarLancamento(
     fatura,
     categoria = null,
     objetivoId,
+    recebido,
   } = corpo as Record<string, unknown>;
 
   if (tipo !== "gasto" && tipo !== "ganho" && tipo !== "reserva" && tipo !== "retirada") {
@@ -60,6 +61,7 @@ export function validarLancamento(
         parcela: null,
         categoria: null,
         objetivoId: objetivo.id,
+        recebido: tipo === "reserva" && recebido === true,
       },
     };
   }
@@ -105,6 +107,7 @@ export function validarLancamento(
       parcela: null,
       categoria: tipo === "gasto" ? categoriaCerta : null,
       objetivoId: null,
+      recebido: false,
     },
   };
 }

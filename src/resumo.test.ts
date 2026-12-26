@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { LancamentoSalvo } from "./lancamentos.ts";
-import { resumirAno } from "./resumo.ts";
+import { resumirAno, resumirMes } from "./resumo.ts";
 
 let id = 0;
 function exemplo(mudancas: Partial<LancamentoSalvo>): LancamentoSalvo {
@@ -16,6 +16,7 @@ function exemplo(mudancas: Partial<LancamentoSalvo>): LancamentoSalvo {
     parcela: null,
     categoria: null,
     objetivoId: null,
+    recebido: false,
     ...mudancas,
   };
 }
@@ -88,4 +89,13 @@ test("separa os gastos por categoria e pelo que é essencial, e desconta do sald
   });
   // Num mês que só teve retirada, o dinheiro volta para o saldo.
   expect(meses[3]!.totais).toMatchObject({ reservadoCentavos: -200, saldoCentavos: 200 });
+});
+
+test("o resumo do mês faz as mesmas contas do ano, só com os lançamentos dele", () => {
+  const lancamentos = [
+    exemplo({ categoria: "Lazer", valorCentavos: 30, formaPagamento: "pix" }),
+    exemplo({ tipo: "ganho", valorCentavos: 100 }),
+  ];
+  const { ano: _ano, meses: _meses, ...contas } = resumirAno("2026", lancamentos);
+  expect(resumirMes("2026-03", lancamentos)).toEqual({ mes: "2026-03", quantidade: 2, ...contas });
 });

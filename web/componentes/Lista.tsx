@@ -53,14 +53,16 @@ type ItemProps = {
 function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
   const [corrigindo, setCorrigindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const { id, tipo, valorCentavos, data, formaPagamento, cartaoId, parcela } = lancamento;
+  const { id, tipo, valorCentavos, data, formaPagamento, cartaoId, parcela, recebido } = lancamento;
   // O nome do objetivo pode ter mudado depois do lançamento.
   const objetivo = objetivos.find((o) => o.id === lancamento.objetivoId);
   const descricao = objetivo?.nome ?? lancamento.descricao;
   const valor = formatarCentavos(valorCentavos);
-  const entra = tipo === "ganho" || tipo === "retirada";
+  // O que foi recebido direto na reserva não mexe no saldo, então fica sem sinal.
+  const sinal = recebido ? "" : tipo === "ganho" || tipo === "retirada" ? "+ " : "− ";
   const detalhes = [
     ehReserva(lancamento) && tipo,
+    recebido && "recebido",
     formaPagamento,
     cartoes.find((c) => c.id === cartaoId)?.nome,
     parcela && `${parcela.numero}/${parcela.total}`,
@@ -107,7 +109,8 @@ function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
         {tipo === "gasto" && <EtiquetaCategoria gasto={lancamento} onMudar={onMudar} onErro={setErro} />}
         {/* Reservas não têm cor: não são ganho nem gasto. */}
         <span className={`valor ${ehReserva(lancamento) ? "" : tipo}`}>
-          {entra ? "+" : "−"} {valor}
+          {sinal}
+          {valor}
         </span>
         <span className="acoes">
           <button

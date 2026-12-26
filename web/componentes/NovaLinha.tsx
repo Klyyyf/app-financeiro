@@ -69,7 +69,7 @@ function resumo(l: LancamentoSalvo, cartoes: Cartao[], objetivoNovo: boolean): s
   const valor = formatarCentavos(l.valorCentavos);
   if (ehReserva(l)) {
     const nome = objetivoNovo ? `${l.descricao} (objetivo novo)` : l.descricao;
-    return `${l.tipo === "reserva" ? "Reserva" : "Retirada"} salva: ${nome}, ${valor}, ${formatarData(l.data)}`;
+    return `${l.tipo === "reserva" ? "Reserva" : "Retirada"} salva: ${nome}, ${valor}, ${formatarData(l.data)}${l.recebido ? ", sem mexer no saldo" : ""}`;
   }
   const partes = [
     l.descricao,
