@@ -23,7 +23,7 @@ const PASSOS = [
   {
     titulo: "Errou? É só corrigir",
     texto:
-      "Cada lançamento da lista tem os botões Corrigir e Excluir. Use Anterior e Próximo para ver outros meses.",
+      "Na lista, o lápis corrige e a lixeira exclui. As setas trocam o mês, e o menu leva ao resumo do ano e aos gráficos.",
     exemplo: null,
   },
 ];
@@ -40,7 +40,7 @@ export function Tutorial({ textoFinal, onTerminar, erro }: Props) {
   const ultimo = indice === PASSOS.length - 1;
 
   return (
-    <section className="cartao" aria-label="Como funciona">
+    <section className="cartao painel" aria-label="Como funciona">
       <p className="dica">
         Passo {indice + 1} de {PASSOS.length}
       </p>

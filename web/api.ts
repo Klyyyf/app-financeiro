@@ -1,6 +1,7 @@
 import type { Convidado } from "../src/convidados.ts";
 import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
 import type { Lancamento } from "../src/lerLinha.ts";
+import type { ResumoDoAno } from "../src/resumo.ts";
 
 export type DadosDoMes = {
   mes: string;
@@ -10,6 +11,10 @@ export type DadosDoMes = {
 
 export function listarMes(mes: string): Promise<DadosDoMes> {
   return chamar("GET", `lancamentos?mes=${mes}`);
+}
+
+export function buscarResumo(ano: string): Promise<ResumoDoAno> {
+  return chamar("GET", `resumo?ano=${ano}`);
 }
 
 export function criar(linha: string): Promise<LancamentoSalvo> {

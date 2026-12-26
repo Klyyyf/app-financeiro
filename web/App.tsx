@@ -9,8 +9,12 @@ export function App() {
 
   if (sessao) {
     // A key impede que dados de uma conta sobrem na tela da outra.
-    const { id, name, apresentado } = sessao.user;
-    return apresentado ? <Painel key={id} nome={name} /> : <BoasVindas key={id} nomeInicial={name} />;
+    const { id, name, email, apresentado } = sessao.user;
+    return apresentado ? (
+      <Painel key={id} nome={name} email={email} />
+    ) : (
+      <BoasVindas key={id} nomeInicial={name} />
+    );
   }
   if (isPending) return null;
   return <Entrar semServidor={error !== null} />;

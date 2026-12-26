@@ -1,12 +1,13 @@
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler, type Express, type Response } from "express";
 import type { Banco } from "./banco.ts";
-import { corrigir, excluir, listarDoMes, salvar, somar } from "./lancamentos.ts";
+import { corrigir, excluir, listarDoAno, listarDoMes, salvar, somar } from "./lancamentos.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
 import { lerLinha } from "./lerLinha.ts";
 import { podeEntrar } from "./convidados.ts";
 import { lerId } from "./lerId.ts";
 import type { Login } from "./login.ts";
+import { resumirAno } from "./resumo.ts";
 import { rotasConvidados } from "./rotasConvidados.ts";
 import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
@@ -94,6 +95,15 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
     }
     const lancamentos = await listarDoMes(banco, usuarioDe(res), mes);
     res.json({ mes, totais: somar(lancamentos), lancamentos });
+  });
+
+  app.get("/api/resumo", async (req, res) => {
+    const { ano } = req.query;
+    if (typeof ano !== "string" || !/^(?!0000)\d{4}$/.test(ano)) {
+      res.status(400).json({ erro: "O ano precisa estar no formato AAAA." });
+      return;
+    }
+    res.json(resumirAno(ano, await listarDoAno(banco, usuarioDe(res), ano)));
   });
 
   app.put("/api/lancamentos/:id", async (req, res) => {

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { abrirLocal, type Banco } from "./banco.ts";
-import { corrigir, excluir, listarDoMes, salvar, somar } from "./lancamentos.ts";
+import { corrigir, excluir, listarDoAno, listarDoMes, salvar, somar } from "./lancamentos.ts";
 import type { Lancamento } from "./lerLinha.ts";
 import { CIFRA, criarUsuario } from "./testes/usuarios.ts";
 
@@ -46,6 +46,14 @@ test("lista só o mês pedido, do mais recente ao mais antigo", async () => {
   await salvar(banco, ANA, exemplo({ descricao: "janeiro", data: "2027-01-01" }));
 
   expect(await descricoes("2026-12")).toEqual(["dia 31, depois", "dia 31", "dia 1"]);
+});
+
+test("lista só o ano pedido", async () => {
+  for (const data of ["2025-12-31", "2026-01-01", "2026-12-31", "2027-01-01"]) {
+    await salvar(banco, ANA, exemplo({ data }));
+  }
+  const doAno = await listarDoAno(banco, ANA, "2026");
+  expect(doAno.map((l) => l.data)).toEqual(["2026-12-31", "2026-01-01"]);
 });
 
 test("corrige só o lançamento indicado", async () => {
@@ -115,6 +123,7 @@ describe("outro usuário", () => {
     await salvar(banco, ANA, exemplo());
 
     expect(await listarDoMes(banco, BIA, "2026-12")).toEqual([]);
+    expect(await listarDoAno(banco, BIA, "2026")).toEqual([]);
   });
 
   test("não corrige nem exclui lançamentos alheios", async () => {

@@ -1,18 +1,34 @@
 :root {
   color-scheme: light dark;
-  --fundo: light-dark(#f4f6f5, #141816);
-  --painel: light-dark(#ffffff, #1d2320);
-  --texto: light-dark(#1b2420, #e6ece9);
-  --suave: light-dark(#5a6761, #9aa8a1);
-  --borda: light-dark(#d5dcd8, #333c37);
-  --destaque: light-dark(#17694a, #6fcfa3);
-  --sobre-destaque: light-dark(#ffffff, #10231a);
+  --fundo: light-dark(#f3f6fb, #0f172a);
+  --painel: light-dark(#ffffff, #172033);
+  --texto: light-dark(#0f172a, #f1f5f9);
+  --suave: light-dark(#526077, #a3b0c4);
+  --borda: light-dark(#d9e0ea, #2b3750);
+  --destaque: light-dark(#1e40af, #8ab4ff);
+  --sobre-destaque: light-dark(#ffffff, #0b1a3a);
+  --realce: light-dark(#e6edfb, #22304d);
+  --positivo: light-dark(#047857, #34d399);
   --alerta: light-dark(#b3261e, #ff9d94);
+  /* Par conferido para daltonismo nos dois temas. */
+  --serie-ganhos: light-dark(#059669, #10b981);
+  --serie-gastos: light-dark(#2563eb, #3b82f6);
+
+  --menu-embaixo: calc(4rem + env(safe-area-inset-bottom));
 
   font-family: "Segoe UI", system-ui, sans-serif;
   line-height: 1.5;
   color: var(--texto);
   background: var(--fundo);
+}
+
+/* Escolha feita no perfil. Sem ela, vale o tema do aparelho. */
+:root[data-tema="claro"] {
+  color-scheme: light;
+}
+
+:root[data-tema="escuro"] {
+  color-scheme: dark;
 }
 
 * {
@@ -24,25 +40,44 @@ body {
 }
 
 main {
-  max-width: 46rem;
+  max-width: 54rem;
   margin: 0 auto;
-  padding: 2.5rem 1rem 4rem;
+  padding: 1.25rem 1rem 3rem;
 }
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+a {
+  color: var(--destaque);
+}
+
+/* Controles */
 
 input,
 select,
 button {
   font: inherit;
   color: inherit;
-  min-height: 2.5rem;
-  padding: 0.35rem 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.8rem;
   border: 1px solid var(--borda);
-  border-radius: 0.4rem;
+  border-radius: 0.6rem;
   background: var(--painel);
 }
 
 button {
   cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
 }
 
 button:hover {
@@ -54,6 +89,43 @@ button[type="submit"],
   color: var(--sobre-destaque);
   background: var(--destaque);
   border-color: var(--destaque);
+  font-weight: 600;
+}
+
+button[type="submit"]:hover,
+.principal:hover {
+  background: color-mix(in srgb, var(--destaque) 88%, var(--texto));
+}
+
+.so-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  color: var(--suave);
+  background: none;
+  border-color: transparent;
+}
+
+.so-icone:hover {
+  color: var(--texto);
+  background: var(--realce);
+  border-color: transparent;
+}
+
+.discreto {
+  margin-left: auto;
+  color: var(--suave);
+  background: none;
+  border-color: transparent;
+}
+
+.perigo {
+  color: var(--alerta);
+}
+
+.perigo:hover {
+  border-color: var(--alerta);
 }
 
 :focus-visible {
@@ -61,40 +133,579 @@ button[type="submit"],
   outline-offset: 2px;
 }
 
+.icone {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Peças usadas em várias telas */
+
+.painel {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: 0.9rem;
+}
+
+.painel > :last-child {
+  margin-bottom: 0;
+}
+
+.conteudo {
+  transition: opacity 150ms;
+}
+
+.conteudo[inert] {
+  opacity: 0.5;
+}
+
 .erro {
-  margin: 0.5rem 0 0;
+  margin: 0.5rem 0;
   color: var(--alerta);
 }
 
+.dica,
+.vazio {
+  color: var(--suave);
+}
+
 .ganho {
-  color: var(--destaque);
+  color: var(--positivo);
 }
 
 .negativo {
   color: var(--alerta);
 }
 
-.conta {
+.valor {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.descricao {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.acoes {
   display: flex;
-  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.campo-e-botao label {
+  font-weight: 600;
+}
+
+.campo-e-botao div {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.campo-e-botao input {
+  flex: 1;
+  min-width: 0;
+  background: var(--fundo);
+}
+
+.campo-e-botao p {
+  margin: 0.5rem 0 0;
+}
+
+.nova-linha input {
+  min-height: 3.25rem;
+  padding-inline: 1rem;
+  font-size: 1.2rem;
+}
+
+.nova-linha input::placeholder {
+  color: var(--suave);
+  opacity: 1;
+}
+
+/* Menu: embaixo no celular */
+
+.app {
+  padding-bottom: var(--menu-embaixo);
+}
+
+.menu {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  height: var(--menu-embaixo);
+  padding: 0.25rem 0.25rem env(safe-area-inset-bottom);
+  background: var(--painel);
+  border-top: 1px solid var(--borda);
+}
+
+.menu a {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
+  justify-content: center;
+  gap: 0.1rem;
+  color: var(--suave);
+  font-size: 0.8rem;
+  text-decoration: none;
+  border-radius: 0.6rem;
+}
+
+.menu a:hover {
+  color: var(--texto);
+}
+
+.menu a[aria-current] {
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.marca {
+  display: none;
+}
+
+/* Início */
+
+.seletor-periodo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.5rem;
+}
+
+.seletor-periodo h2 {
+  font-size: 1.25rem;
+}
+
+.seletor-periodo h2::first-letter,
+.leitura dd::first-letter,
+.meses .nome::first-letter,
+.barras .nome::first-letter {
+  text-transform: uppercase;
+}
+
+.totais {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1rem;
+}
+
+.totais .saldo {
+  grid-column: 1 / -1;
+}
+
+.totais dt {
   color: var(--suave);
 }
 
-a {
-  color: var(--destaque);
+.totais dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-footer {
+.totais .saldo dd {
+  font-size: 2rem;
+}
+
+.lista {
+  padding-block: 0.25rem;
+  list-style: none;
+}
+
+.lista li {
+  padding: 0.5rem 0;
+}
+
+.lista li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.lista small {
+  color: var(--suave);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 0.5rem;
+}
+
+.item .descricao,
+.item .valor {
+  grid-row: 1;
+}
+
+.item time {
+  color: var(--suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.item .valor {
+  text-align: right;
+}
+
+.item .acoes {
+  justify-content: flex-end;
+}
+
+.descricao small {
+  margin-left: 0.4rem;
+}
+
+.convidado {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  margin-top: 3rem;
+  gap: 0.5rem 1rem;
 }
+
+.convidado .descricao,
+.convidado input {
+  flex: 1 1 14rem;
+}
+
+.correcao {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.correcao label {
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.correcao input,
+.correcao select {
+  display: block;
+  width: 100%;
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.correcao .larga,
+.correcao .acoes {
+  grid-column: span 2;
+}
+
+.correcao .erro {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Meses */
+
+.lista.meses {
+  padding: 0;
+  overflow: hidden;
+}
+
+.meses li {
+  padding: 0;
+}
+
+.meses a {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+  padding: 0.65rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.meses a:hover {
+  background: var(--realce);
+}
+
+.meses a:focus-visible {
+  outline-offset: -3px;
+}
+
+.meses .nome {
+  font-weight: 600;
+}
+
+.meses .valor,
+.meses .vazio {
+  grid-row: 1;
+  grid-column: 2;
+  text-align: right;
+}
+
+.meses .detalhe {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meses .detalhe + .detalhe {
+  text-align: right;
+}
+
+.meses .valor small {
+  display: none;
+}
+
+/* Estatísticas */
+
+.leitura {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.leitura dt {
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.leitura dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.serie-ganhos::before,
+.serie-gastos::before {
+  content: "";
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  background: var(--serie-ganhos);
+}
+
+.serie-gastos::before {
+  background: var(--serie-gastos);
+}
+
+.grafico {
+  --altura: 12rem;
+  --rotulos: 1.75rem;
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  /* Corta as linhas do eixo na borda do gráfico. */
+  overflow: hidden;
+}
+
+.eixo {
+  position: relative;
+  flex: 0 0 4.2rem;
+  height: var(--altura);
+  color: var(--suave);
+  font-size: 0.75rem;
+}
+
+.eixo span {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  transform: translateY(50%);
+}
+
+/* A linha de cada valor, que atravessa o gráfico por trás das barras. */
+.eixo span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.5rem);
+  width: 100vw;
+  height: 1px;
+  background: var(--borda);
+}
+
+.colunas {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.coluna {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: calc(var(--altura) + var(--rotulos));
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+.coluna:focus-visible {
+  outline-offset: -2px;
+}
+
+.apontada {
+  background: color-mix(in srgb, var(--destaque) 12%, transparent);
+}
+
+.par {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: var(--altura);
+}
+
+.barra-ganhos,
+.barra-gastos {
+  width: 34%;
+  max-width: 1.25rem;
+  border-radius: 4px 4px 0 0;
+  background: var(--serie-ganhos);
+}
+
+.barra-gastos {
+  background: var(--serie-gastos);
+}
+
+.rotulo {
+  display: block;
+  color: var(--suave);
+  font-size: 0.75rem;
+  line-height: var(--rotulos);
+}
+
+.rotulo span {
+  display: none;
+}
+
+.barras,
+.maiores {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barras li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.barra {
+  grid-column: 1 / -1;
+  justify-self: start;
+  height: 0.6rem;
+  min-width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--serie-gastos);
+}
+
+.maiores li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.maiores a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.maiores a:hover .descricao {
+  text-decoration: underline;
+}
+
+.maiores small {
+  grid-row: 2;
+  color: var(--suave);
+}
+
+.maiores .valor {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+
+/* Perfil */
+
+.temas legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+
+.temas label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  clear: both;
+  cursor: pointer;
+}
+
+.temas input {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+.painel.atalhos {
+  padding-block: 0;
+}
+
+.atalhos a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.atalhos a + a {
+  border-top: 1px solid var(--borda);
+}
+
+.atalhos a:hover {
+  color: var(--destaque);
+}
+
+.conta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-left: -0.4rem;
+  text-decoration: none;
+}
+
+/* Entrada, boas-vindas e tutorial */
 
 .entrar {
   padding-top: 18vh;
@@ -112,16 +723,12 @@ footer {
 
 .cartao {
   max-width: 34rem;
-  margin: 6vh auto 0;
-  padding: 1.75rem;
-  background: var(--painel);
-  border: 1px solid var(--borda);
-  border-radius: 0.6rem;
+  margin: 4vh auto 0;
+  padding: 1.5rem;
 }
 
 .cartao h1 {
   margin: 0 0 0.5rem;
-  font-size: 1.5rem;
 }
 
 .cartao p {
@@ -141,13 +748,6 @@ footer {
 
 .cartao .erro {
   margin: 1rem 0 0;
-}
-
-.discreto {
-  margin-left: auto;
-  color: var(--suave);
-  background: none;
-  border-color: transparent;
 }
 
 .experimento label {
@@ -180,195 +780,130 @@ footer {
   overflow-wrap: anywhere;
 }
 
-.nova-linha label {
-  font-weight: 600;
-}
-
-.nova-linha div {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-}
-
-.nova-linha input {
-  flex: 1;
-  min-width: 0;
-  min-height: 3.25rem;
-  padding-inline: 1rem;
-  font-size: 1.25rem;
-}
-
-.nova-linha input::placeholder {
-  color: var(--suave);
-  opacity: 1;
-}
-
-.nova-linha p {
-  margin: 0.5rem 0 0;
-}
-
-.dica,
-.vazio {
-  color: var(--suave);
-}
-
-.seletor-mes {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 2.5rem;
-}
-
-.seletor-mes h1 {
-  margin: 0;
-  font-size: 1.4rem;
-}
-
-.seletor-mes h1::first-letter {
-  text-transform: uppercase;
-}
-
-.totais {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-  margin: 1rem 0 1.5rem;
-  padding-block: 1rem;
-  border-block: 1px solid var(--borda);
-}
-
-.totais dt {
-  color: var(--suave);
-}
-
-.totais dd {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.lista {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lista li {
-  padding: 0.6rem 0;
-  border-bottom: 1px solid var(--borda);
-}
-
-.item {
-  display: grid;
-  grid-template-columns: 6.5rem 1fr auto auto;
-  align-items: center;
-  gap: 1rem;
-}
-
-.convidado {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-.convidado .descricao,
-.convidado input {
-  flex: 1 1 14rem;
-}
-
-.item time,
-.lista small {
-  color: var(--suave);
-}
-
-.item time,
-.valor {
-  font-variant-numeric: tabular-nums;
-}
-
-.descricao {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.descricao small {
-  margin-left: 0.6rem;
-}
-
-.valor {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.acoes {
-  display: flex;
-  gap: 0.4rem;
-}
-
-.item .acoes button {
-  min-height: 2rem;
-  padding-block: 0.1rem;
-  font-size: 0.9rem;
-}
-
-.correcao {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
-  align-items: end;
-}
-
-.correcao label {
-  color: var(--suave);
-  font-size: 0.9rem;
-}
-
-.correcao input,
-.correcao select {
-  display: block;
-  width: 100%;
-  color: var(--texto);
-  font-size: 1rem;
-}
-
-.correcao .larga {
-  grid-column: span 2;
-}
-
-.correcao .erro {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.correcao .acoes {
-  grid-column: span 2;
-}
-
-@media (max-width: 38rem) {
-  .totais {
-    gap: 0.5rem;
+@media (min-width: 40rem) {
+  .painel {
+    padding: 1.25rem;
   }
 
-  .totais dd {
-    font-size: 1rem;
+  .totais,
+  .leitura {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .totais .saldo {
+    grid-column: auto;
+  }
+
+  .totais dd,
+  .totais .saldo dd {
+    font-size: 1.5rem;
+  }
+
+  .leitura {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .lista {
+    padding-block: 0.25rem;
   }
 
   .item {
-    grid-template-columns: 1fr auto;
-    gap: 0.25rem 1rem;
+    grid-template-columns: 6rem 1fr auto auto;
+    gap: 1rem;
   }
 
-  .item .descricao {
-    grid-row: 1;
-  }
-
-  .item .acoes {
-    justify-content: flex-end;
+  .item .descricao,
+  .item .valor {
+    grid-row: auto;
   }
 
   .correcao {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .meses a {
+    grid-template-columns: 1fr repeat(3, 10rem);
+    padding-inline: 1.25rem;
+  }
+
+  .meses .detalhe {
+    font-size: 1rem;
+    text-align: right;
+  }
+
+  .meses .valor {
+    grid-column: 4;
+  }
+
+  .meses .vazio {
+    grid-column: 2 / -1;
+  }
+
+  .meses small,
+  .meses .valor small {
+    display: block;
+    font-weight: 400;
+  }
+
+  .rotulo span {
+    display: inline;
+  }
+
+  .lado-a-lado {
+    display: grid;
     grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 1rem;
+  }
+}
+
+/* Menu: na lateral no PC */
+
+@media (min-width: 60rem) {
+  .app {
+    padding: 0 0 0 14rem;
+  }
+
+  main {
+    padding: 2rem 2rem 4rem;
+  }
+
+  .menu {
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 14rem;
+    height: auto;
+    padding: 1.5rem 0.75rem;
+    border-top: 0;
+    border-right: 1px solid var(--borda);
+  }
+
+  .marca {
+    display: block;
+    margin: 0 0 1rem 0.75rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .menu a {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 1rem;
+  }
+
+  .menu a:hover,
+  .menu a[aria-current] {
+    background: var(--realce);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

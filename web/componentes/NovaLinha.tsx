@@ -32,7 +32,7 @@ export function NovaLinha({ onSalvar }: Props) {
   }
 
   return (
-    <form className="nova-linha" onSubmit={enviar}>
+    <form className="campo-e-botao nova-linha painel" onSubmit={enviar}>
       <label htmlFor="linha">Novo lançamento</label>
       <div>
         {/* readOnly em vez de disabled, para o campo não perder o cursor. */}
@@ -43,7 +43,8 @@ export function NovaLinha({ onSalvar }: Props) {
           readOnly={salvando}
           placeholder="35 ifood ontem crédito"
           autoComplete="off"
-          autoFocus
+          // No celular, abrir o teclado sozinho esconderia a lista.
+          autoFocus={matchMedia("(pointer: fine)").matches}
           aria-invalid={erro !== null}
           aria-describedby="linha-retorno"
         />

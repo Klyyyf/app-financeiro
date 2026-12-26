@@ -14,7 +14,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  rmSync(pasta, { recursive: true });
+  // No Windows, um arquivo recém-fechado pode ficar preso por um instante.
+  rmSync(pasta, { recursive: true, maxRetries: 10 });
 });
 
 test("cria a pasta, mantém os lançamentos ao reabrir e recusa outra chave ou versão mais nova", async () => {

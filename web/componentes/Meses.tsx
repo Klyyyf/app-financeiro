@@ -1,0 +1,64 @@
+import type { ResumoDoMes } from "../../src/resumo.ts";
+import { buscarResumo } from "../api.ts";
+import { formatarCentavos, formatarNomeDoMes } from "../formato.ts";
+import { mesAtual, somarAnos } from "../mes.ts";
+import { endereco, trocarPeriodo } from "../rota.ts";
+import { useDados } from "../useDados.ts";
+import { SeletorPeriodo } from "./SeletorPeriodo.tsx";
+import { Totais } from "./Totais.tsx";
+
+export function Meses({ ano = mesAtual().slice(0, 4) }: { ano?: string }) {
+  const { dados, erro, carregando } = useDados(ano, buscarResumo);
+
+  return (
+    <>
+      <h1>Meses</h1>
+      <SeletorPeriodo
+        titulo={ano}
+        unidade="ano"
+        onAnterior={() => trocarPeriodo("meses", somarAnos(ano, -1))}
+        onProximo={() => trocarPeriodo("meses", somarAnos(ano, 1))}
+      />
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      {dados && (
+        <div className="conteudo" inert={carregando}>
+          <Totais totais={dados.totais} />
+          <ul className="lista meses painel">
+            {dados.meses.map((resumo) => (
+              <Mes key={resumo.mes} resumo={resumo} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Mes({ resumo: { mes, quantidade, totais } }: { resumo: ResumoDoMes }) {
+  return (
+    <li>
+      <a href={endereco("inicio", mes)}>
+        <span className="nome">{formatarNomeDoMes(mes)}</span>
+        {quantidade === 0 ? (
+          <span className="vazio">sem lançamentos</span>
+        ) : (
+          <>
+            <span className="detalhe">
+              <small>Ganhos</small> {formatarCentavos(totais.ganhosCentavos)}
+            </span>
+            <span className="detalhe">
+              <small>Gastos</small> {formatarCentavos(totais.gastosCentavos)}
+            </span>
+            <span className={totais.saldoCentavos < 0 ? "valor negativo" : "valor"}>
+              <small>Saldo</small> {formatarCentavos(totais.saldoCentavos)}
+            </span>
+          </>
+        )}
+      </a>
+    </li>
+  );
+}

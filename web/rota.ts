@@ -1,0 +1,40 @@
+import { useSyncExternalStore } from "react";
+
+export const TELAS = ["inicio", "meses", "estatisticas", "perfil", "convites", "ajuda"] as const;
+export type Tela = (typeof TELAS)[number];
+
+export type Rota = {
+  tela: Tela;
+  /** Mês (AAAA-MM) no início, ano (AAAA) em meses e estatísticas. Vazio é o atual. */
+  periodo?: string;
+};
+
+const MES = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
+const ANO = /^(?!0000)\d{4}$/;
+const PERIODOS: Partial<Record<Tela, RegExp>> = { inicio: MES, meses: ANO, estatisticas: ANO };
+
+/** Lê "#/meses/2026". Um endereço desconhecido leva ao início. */
+export function lerRota(hash: string): Rota {
+  const [nome, periodo = ""] = hash.replace(/^#\/?/, "").split("/");
+  const tela = TELAS.find((t) => t === nome) ?? "inicio";
+  return PERIODOS[tela]?.test(periodo) ? { tela, periodo } : { tela };
+}
+
+export function endereco(tela: Tela, periodo?: string): string {
+  return periodo ? `#/${tela}/${periodo}` : `#/${tela}`;
+}
+
+/** Troca o período sem criar uma parada a mais no botão voltar. */
+export function trocarPeriodo(tela: Tela, periodo: string): void {
+  location.replace(endereco(tela, periodo));
+}
+
+/** Tela atual. O componente é redesenhado quando o endereço muda. */
+export function useRota(): Rota {
+  return lerRota(useSyncExternalStore(observar, () => location.hash));
+}
+
+function observar(avisar: () => void): () => void {
+  addEventListener("hashchange", avisar);
+  return () => removeEventListener("hashchange", avisar);
+}

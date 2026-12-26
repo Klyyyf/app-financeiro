@@ -33,10 +33,20 @@ export async function salvar(
 }
 
 /** Lista os lançamentos de um mês (AAAA-MM), do mais recente ao mais antigo. */
-export async function listarDoMes(
+export function listarDoMes(banco: Banco, usuarioId: string, mes: string) {
+  return listarPeriodo(banco, usuarioId, `${mes}-01`, "1 month");
+}
+
+/** Lista os lançamentos de um ano (AAAA), do mais recente ao mais antigo. */
+export function listarDoAno(banco: Banco, usuarioId: string, ano: string) {
+  return listarPeriodo(banco, usuarioId, `${ano}-01-01`, "1 year");
+}
+
+async function listarPeriodo(
   banco: Banco,
   usuarioId: string,
-  mes: string,
+  inicio: string,
+  duracao: string,
 ): Promise<LancamentoSalvo[]> {
   // to_char devolve a data como texto. Sem ele, o driver criaria um Date no
   // fuso do servidor, e o dia poderia mudar.
@@ -45,9 +55,9 @@ export async function listarDoMes(
      FROM lancamentos
      WHERE usuario_id = $1
        AND lancamentos.data >= $2::date
-       AND lancamentos.data < $2::date + INTERVAL '1 month'
+       AND lancamentos.data < $2::date + $3::interval
      ORDER BY lancamentos.data DESC, id DESC`,
-    [usuarioId, `${mes}-01`],
+    [usuarioId, inicio, duracao],
   );
   return linhas.map(({ conteudo, ...linha }) => ({
     ...linha,

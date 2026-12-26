@@ -37,7 +37,7 @@ export function BoasVindas({ nomeInicial }: { nomeInicial: string }) {
 
   return (
     <main>
-      <form className="cartao" onSubmit={salvarNome}>
+      <form className="cartao painel" onSubmit={salvarNome}>
         <h1>Boas-vindas!</h1>
         <label htmlFor="nome">Como você quer ser chamado?</label>
         <input

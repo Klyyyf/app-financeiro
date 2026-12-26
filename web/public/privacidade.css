@@ -2,8 +2,16 @@
   color-scheme: light dark;
   font-family: "Segoe UI", system-ui, sans-serif;
   line-height: 1.6;
-  color: light-dark(#1b2420, #e6ece9);
-  background: light-dark(#f4f6f5, #141816);
+  color: light-dark(#0f172a, #f1f5f9);
+  background: light-dark(#f3f6fb, #0f172a);
+}
+
+:root[data-tema="claro"] {
+  color-scheme: light;
+}
+
+:root[data-tema="escuro"] {
+  color-scheme: dark;
 }
 
 main {
@@ -18,5 +26,5 @@ h2 {
 }
 
 a {
-  color: light-dark(#17694a, #6fcfa3);
+  color: light-dark(#1e40af, #8ab4ff);
 }
