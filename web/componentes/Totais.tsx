@@ -16,7 +16,7 @@ export function Totais({ totais }: { totais: TotaisDoMes }) {
       </div>
       <div>
         <dt>Gastos</dt>
-        <dd>{formatarCentavos(totais.gastosCentavos)}</dd>
+        <dd className="gasto">{formatarCentavos(totais.gastosCentavos)}</dd>
       </div>
     </dl>
   );

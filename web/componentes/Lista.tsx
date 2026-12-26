@@ -81,7 +81,7 @@ function Item({ lancamento, cartoes, onMudar }: ItemProps) {
           {descricao}{" "}
           {detalhes.length > 0 && <small>{detalhes.join(" · ")}</small>}
         </span>
-        <span className={tipo === "ganho" ? "valor ganho" : "valor"}>
+        <span className={tipo === "ganho" ? "valor ganho" : "valor gasto"}>
           {tipo === "ganho" ? "+" : "−"} {valor}
         </span>
         <span className="acoes">
