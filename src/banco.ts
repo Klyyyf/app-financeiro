@@ -92,7 +92,7 @@ const MIGRACOES = [
 export async function abrirServidor(url: string): Promise<Banco> {
   const { default: pg } = await import("pg");
   // O pool reaproveita conexões, porque abrir uma a cada requisição é lento.
-  const pool = new pg.Pool({ connectionString: url });
+  const pool = new pg.Pool({ connectionString: exigirCertificado(url) });
   // Sem isto, a queda de uma conexão parada derrubaria o app inteiro.
   pool.on("error", (erro) => console.error("Conexão perdida com o banco:", erro.message));
 
@@ -105,6 +105,14 @@ export async function abrirServidor(url: string): Promise<Banco> {
     fechar: () => pool.end(),
     pool,
   });
+}
+
+/**
+ * Troca "require" por "verify-full", que confere se o servidor é mesmo o do
+ * banco. O driver já trata os dois como iguais, mas avisa que isso vai mudar.
+ */
+function exigirCertificado(url: string): string {
+  return url.replace(/([?&]sslmode=)require\b/, "$1verify-full");
 }
 
 /** Abre um PostgreSQL dentro do próprio Node. Sem pasta, fica só na memória. */

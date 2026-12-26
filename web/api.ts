@@ -12,7 +12,9 @@ export function listarMes(mes: string): Promise<DadosDoMes> {
 }
 
 export function criar(linha: string): Promise<LancamentoSalvo> {
-  return chamar("POST", "", { linha });
+  // O servidor pode estar em outro país, então precisa saber o fuso daqui.
+  const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return chamar("POST", "", { linha, fuso });
 }
 
 export function corrigir(id: number, lancamento: Lancamento): Promise<LancamentoSalvo> {

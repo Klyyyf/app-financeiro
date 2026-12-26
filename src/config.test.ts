@@ -23,6 +23,28 @@ test("PORTA troca a porta", () => {
   expect(lerConfig({ ...CHAVES, PORTA: "3211" }).porta).toBe(3211);
 });
 
+test("fora do Render, só aceita acessos deste computador", () => {
+  expect(lerConfig(CHAVES).endereco).toBe("127.0.0.1");
+});
+
+test("usa a porta e o endereço que o Render informa", () => {
+  const render = { PORT: "10000", RENDER_EXTERNAL_URL: "https://exemplo.onrender.com" };
+  expect(lerConfig({ ...CHAVES, ...render })).toMatchObject({
+    porta: 10000,
+    url: "https://exemplo.onrender.com",
+  });
+});
+
+test("lê os convidados sem ligar para espaços e maiúsculas", () => {
+  expect(lerConfig({ ...CHAVES, EMAILS_PERMITIDOS: " Ana@x.com, bia@x.com ,," }).convidados).toEqual(
+    new Set(["ana@x.com", "bia@x.com"]),
+  );
+});
+
+test("sem a lista, ninguém é convidado", () => {
+  expect(lerConfig(CHAVES).convidados.size).toBe(0);
+});
+
 test("BANCO troca a pasta, a partir da raiz do projeto", () => {
   expect(lerConfig({ ...CHAVES, BANCO: "dados/dev" }).pastaBanco).toBe(join(RAIZ, "dados", "dev"));
 });

@@ -1,7 +1,9 @@
-/** Usa o fuso do computador; toISOString() usaria UTC e viraria o dia às 21h. */
-export function dataDeHoje(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
+/**
+ * Data de hoje (AAAA-MM-DD) no fuso indicado, como "America/Sao_Paulo".
+ * Sem fuso, vale o do computador. Um fuso que não existe lança RangeError.
+ */
+export function dataDeHoje(agora = new Date(), fuso?: string): string {
+  // O formato sueco é o próprio AAAA-MM-DD. Já toISOString() usaria UTC, e no
+  // Brasil o dia viraria às 21h.
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: fuso }).format(agora);
 }

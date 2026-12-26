@@ -2,8 +2,8 @@ import { useState } from "react";
 import { login } from "../login.ts";
 
 export function Entrar({ semServidor }: { semServidor: boolean }) {
-  // Se o login falhar no Google, a volta para cá traz ?error= no endereço.
-  const [falhou, setFalhou] = useState(() => new URLSearchParams(location.search).has("error"));
+  // Se o login falhar, a volta para cá traz ?error= no endereço.
+  const [codigo, setCodigo] = useState(() => new URLSearchParams(location.search).get("error"));
   const [abrindo, setAbrindo] = useState(false);
 
   async function entrar() {
@@ -15,7 +15,7 @@ export function Entrar({ semServidor }: { semServidor: boolean }) {
       errorCallbackURL: "/",
     });
     if (error) {
-      setFalhou(true);
+      setCodigo("falha");
       setAbrindo(false);
     }
   }
@@ -27,13 +27,20 @@ export function Entrar({ semServidor }: { semServidor: boolean }) {
       <button type="button" className="principal" onClick={entrar} disabled={abrindo}>
         Entrar com Google
       </button>
-      {(falhou || semServidor) && (
+      {(codigo !== null || semServidor) && (
         <p className="erro" role="alert">
-          {semServidor
-            ? "O servidor não respondeu. Ele está ligado?"
-            : "Não foi possível entrar. Tente de novo."}
+          {semServidor ? "O servidor não respondeu. Ele está ligado?" : mensagemDoErro(codigo)}
         </p>
       )}
+      <p>
+        <a href="/privacidade.html">Privacidade</a>
+      </p>
     </main>
   );
+}
+
+function mensagemDoErro(codigo: string | null): string {
+  return codigo === "SEM_CONVITE"
+    ? "Este app é só para convidados. Peça um convite com o e-mail da sua conta Google."
+    : "Não foi possível entrar. Tente de novo.";
 }
