@@ -1,8 +1,10 @@
 import { type SyntheticEvent, useEffect, useState } from "react";
 import type { Convidado } from "../../src/convidados.ts";
 import { convites, mensagemDe } from "../api.ts";
+import { endereco } from "../rota.ts";
+import { Icone } from "./Icone.tsx";
 
-export function Convites({ onVoltar }: { onVoltar: () => void }) {
+export function Convites() {
   const [lista, setLista] = useState<Convidado[] | null>(null);
   const [novo, setNovo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -33,15 +35,16 @@ export function Convites({ onVoltar }: { onVoltar: () => void }) {
 
   return (
     <section className="convites">
-      <button type="button" onClick={onVoltar}>
-        Voltar
-      </button>
+      <a className="voltar" href={endereco("perfil")}>
+        <Icone nome="anterior" />
+        Perfil
+      </a>
       <h1>Convites</h1>
       <p className="dica">
         Só entra no app quem está nesta lista, usando a conta Google desse e-mail. O app não envia
         o convite: mande o endereço do site para a pessoa.
       </p>
-      <form className="nova-linha" onSubmit={adicionar}>
+      <form className="campo-e-botao painel" onSubmit={adicionar}>
         <label htmlFor="convite">E-mail do convidado</label>
         <div>
           <input
@@ -64,7 +67,7 @@ export function Convites({ onVoltar }: { onVoltar: () => void }) {
       )}
       {lista?.length === 0 && <p className="vazio">Ninguém foi convidado ainda.</p>}
       {lista && lista.length > 0 && (
-        <ul className="lista">
+        <ul className="lista painel">
           {lista.map((convidado) => (
             <Item key={convidado.id} convidado={convidado} onMudar={recarregar} />
           ))}

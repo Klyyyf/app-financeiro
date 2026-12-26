@@ -1,24 +1,20 @@
 import { useEffect, useState } from "react";
-import { dataDeHoje } from "../src/dataDeHoje.ts";
-import { buscarEu, type DadosDoMes, listarMes, mensagemDe } from "./api.ts";
-import { Conta } from "./componentes/Conta.tsx";
+import { buscarEu } from "./api.ts";
 import { Convites } from "./componentes/Convites.tsx";
-import { Lista } from "./componentes/Lista.tsx";
-import { NovaLinha } from "./componentes/NovaLinha.tsx";
-import { Rodape } from "./componentes/Rodape.tsx";
-import { SeletorMes } from "./componentes/SeletorMes.tsx";
-import { Totais } from "./componentes/Totais.tsx";
+import { Estatisticas } from "./componentes/Estatisticas.tsx";
+import { Inicio } from "./componentes/Inicio.tsx";
+import { Menu } from "./componentes/Menu.tsx";
+import { Meses } from "./componentes/Meses.tsx";
+import { Perfil } from "./componentes/Perfil.tsx";
 import { Tutorial } from "./componentes/Tutorial.tsx";
+import { endereco, useRota } from "./rota.ts";
 
-export function Painel({ nome }: { nome: string }) {
-  const [mes, setMes] = useState(() => dataDeHoje().slice(0, 7));
-  const [dados, setDados] = useState<DadosDoMes | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [tela, setTela] = useState<"inicio" | "ajuda" | "convites">("inicio");
+type Props = { nome: string; email: string };
+
+/** O app de quem já entrou: o menu e a tela que o endereço pede. */
+export function Painel({ nome, email }: Props) {
+  const { tela, periodo } = useRota();
   const [ehDono, setEhDono] = useState(false);
-  // Só serve para o efeito abaixo rodar de novo depois de uma mudança.
-  const [versao, setVersao] = useState(0);
-  const recarregar = () => setVersao((v) => v + 1);
 
   useEffect(() => {
     // Se falhar, só não aparece o botão de convites.
@@ -28,65 +24,30 @@ export function Painel({ nome }: { nome: string }) {
   }, []);
 
   useEffect(() => {
-    // Se o mês mudar antes da resposta chegar, a resposta antiga é ignorada.
-    let atual = true;
-    listarMes(mes)
-      .then((novos) => {
-        if (!atual) return;
-        setDados(novos);
-        setErro(null);
-      })
-      .catch((e: unknown) => {
-        if (atual) setErro(mensagemDe(e));
-      });
-    return () => {
-      atual = false;
-    };
-  }, [mes, versao]);
+    scrollTo(0, 0);
+  }, [tela]);
 
-  if (tela === "convites") {
-    return (
-      <main>
-        <Convites onVoltar={() => setTela("inicio")} />
-      </main>
-    );
-  }
-
-  if (tela === "ajuda") {
-    return (
-      <main>
-        <Tutorial textoFinal="Fechar" onTerminar={() => setTela("inicio")} />
-      </main>
-    );
+  function conteudo() {
+    switch (tela) {
+      case "inicio":
+        return <Inicio mes={periodo} />;
+      case "meses":
+        return <Meses ano={periodo} />;
+      case "estatisticas":
+        return <Estatisticas ano={periodo} />;
+      case "convites":
+        return ehDono ? <Convites /> : <p className="vazio">Só o dono do app gerencia os convites.</p>;
+      case "ajuda":
+        return <Tutorial textoFinal="Fechar" onTerminar={() => (location.hash = endereco("perfil"))} />;
+      case "perfil":
+        return <Perfil nome={nome} email={email} ehDono={ehDono} />;
+    }
   }
 
   return (
-    <main>
-      <Conta
-        nome={nome}
-        onAjuda={() => setTela("ajuda")}
-        onConvites={ehDono ? () => setTela("convites") : undefined}
-      />
-      <NovaLinha
-        onSalvar={(salvo) => {
-          // Mostra o mês do lançamento, que pode não ser o que está aberto.
-          setMes(salvo.data.slice(0, 7));
-          recarregar();
-        }}
-      />
-      <SeletorMes mes={mes} onMudar={setMes} />
-      {erro && (
-        <p className="erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {dados?.mes === mes && (
-        <>
-          <Totais totais={dados.totais} />
-          <Lista lancamentos={dados.lancamentos} onMudar={recarregar} />
-        </>
-      )}
-      <Rodape />
-    </main>
+    <div className="app">
+      <Menu tela={tela} />
+      <main>{conteudo()}</main>
+    </div>
   );
 }

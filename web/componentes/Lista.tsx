@@ -3,6 +3,7 @@ import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { excluir, mensagemDe } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 import { Correcao } from "./Correcao.tsx";
+import { Icone } from "./Icone.tsx";
 
 type Props = {
   lancamentos: LancamentoSalvo[];
@@ -11,10 +12,10 @@ type Props = {
 
 export function Lista({ lancamentos, onMudar }: Props) {
   if (lancamentos.length === 0) {
-    return <p className="vazio">Nenhum lançamento neste mês.</p>;
+    return <p className="painel vazio">Nenhum lançamento neste mês.</p>;
   }
   return (
-    <ul className="lista">
+    <ul className="lista painel">
       {lancamentos.map((lancamento) => (
         <Item key={lancamento.id} lancamento={lancamento} onMudar={onMudar} />
       ))}
@@ -65,11 +66,23 @@ function Item({ lancamento, onMudar }: { lancamento: LancamentoSalvo; onMudar: (
           {tipo === "ganho" ? "+" : "−"} {valor}
         </span>
         <span className="acoes">
-          <button type="button" aria-label={`Corrigir ${descricao}`} onClick={() => setCorrigindo(true)}>
-            Corrigir
+          <button
+            type="button"
+            className="so-icone"
+            title="Corrigir"
+            aria-label={`Corrigir ${descricao}`}
+            onClick={() => setCorrigindo(true)}
+          >
+            <Icone nome="corrigir" />
           </button>
-          <button type="button" aria-label={`Excluir ${descricao}`} onClick={confirmarExclusao}>
-            Excluir
+          <button
+            type="button"
+            className="so-icone"
+            title="Excluir"
+            aria-label={`Excluir ${descricao}`}
+            onClick={confirmarExclusao}
+          >
+            <Icone nome="excluir" />
           </button>
         </span>
       </div>

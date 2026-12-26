@@ -454,3 +454,32 @@ describe("convites", () => {
     expect((await eu(cookieDaBia)).corpo).toEqual({ dono: false });
   });
 });
+
+describe("resumo do ano", () => {
+  const resumo = (busca: string, cookie = cookieDaAna) =>
+    chamar("GET", busca, undefined, cookie, "resumo");
+
+  test("soma só os lançamentos de quem pediu", async () => {
+    await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
+
+    const daAna = await resumo("?ano=2026");
+    expect(daAna.status).toBe(200);
+    expect(daAna.corpo.meses[11].totais.gastosCentavos).toBe(3500);
+    expect(daAna.corpo.maioresGastos).toEqual([{ id: 1, ...IFOOD }]);
+
+    const daBia = await resumo("?ano=2026", cookieDaBia);
+    expect(daBia.corpo.totais.gastosCentavos).toBe(0);
+    expect(daBia.corpo.maioresGastos).toEqual([]);
+  });
+
+  test.each(["", "?ano=26", "?ano=0000", "?ano=2026-01", "?ano=2026&ano=2025"])(
+    "recusa %j",
+    async (busca) => {
+      expect((await resumo(busca)).status).toBe(400);
+    },
+  );
+
+  test("sem sessão, não responde", async () => {
+    expect((await resumo("?ano=2026", "")).status).toBe(401);
+  });
+});

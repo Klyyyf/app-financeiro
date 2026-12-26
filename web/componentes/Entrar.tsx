@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { login } from "../login.ts";
 
 export function Entrar({ semServidor }: { semServidor: boolean }) {
   // Se o login falhar, a volta para cá traz ?error= no endereço.
   const [codigo, setCodigo] = useState(() => new URLSearchParams(location.search).get("error"));
   const [abrindo, setAbrindo] = useState(false);
+
+  useEffect(() => {
+    // Tira a tela de quem saiu do endereço: a próxima pessoa começa pelo início.
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  }, []);
 
   async function entrar() {
     setAbrindo(true);

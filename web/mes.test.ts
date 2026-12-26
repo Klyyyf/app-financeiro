@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { somarMeses } from "./mes.ts";
+import { somarAnos, somarMeses } from "./mes.ts";
 
 describe("somarMeses", () => {
   test.each([
@@ -11,4 +11,9 @@ describe("somarMeses", () => {
   ])("%s somado a %i dá %s", (mes, quantidade, esperado) => {
     expect(somarMeses(mes, quantidade)).toBe(esperado);
   });
+});
+
+test("somarAnos mantém os quatro dígitos", () => {
+  expect(somarAnos("2026", -1)).toBe("2025");
+  expect(somarAnos("0999", 1)).toBe("1000");
 });
