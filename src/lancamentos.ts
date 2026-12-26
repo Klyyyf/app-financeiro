@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { Banco } from "./banco.ts";
 import type { Lancamento } from "./lerLinha.ts";
 
 export type LancamentoSalvo = Lancamento & { id: number };
@@ -9,56 +9,69 @@ export type Totais = {
   saldoCentavos: number;
 };
 
-export function salvar(banco: DatabaseSync, lancamento: Lancamento): LancamentoSalvo {
-  // Os "?" mantêm os valores separados do SQL, o que evita SQL injection.
-  const { lastInsertRowid } = banco
-    .prepare(
-      `INSERT INTO lancamentos (tipo, valor_centavos, descricao, data, forma_pagamento)
-       VALUES (?, ?, ?, ?, ?)`,
-    )
-    .run(...valores(lancamento));
-  return { id: Number(lastInsertRowid), ...lancamento };
+export async function salvar(banco: Banco, lancamento: Lancamento): Promise<LancamentoSalvo> {
+  // Os "$1" mantêm os valores separados do SQL, o que evita SQL injection.
+  const [linha] = await banco.consultar<{ id: number }>(
+    `INSERT INTO lancamentos (tipo, valor_centavos, descricao, data, forma_pagamento)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id`,
+    valores(lancamento),
+  );
+  return { id: linha!.id, ...lancamento };
 }
 
 /** Lista os lançamentos de um mês (AAAA-MM), do mais recente ao mais antigo. */
-export function listarDoMes(banco: DatabaseSync, mes: string): LancamentoSalvo[] {
-  return banco
-    .prepare(
-      `SELECT id, tipo, valor_centavos AS valorCentavos, descricao, data,
-              forma_pagamento AS formaPagamento
-       FROM lancamentos
-       WHERE data LIKE ? || '-%'
-       ORDER BY data DESC, id DESC`,
-    )
-    .all(mes) as LancamentoSalvo[];
+export async function listarDoMes(banco: Banco, mes: string): Promise<LancamentoSalvo[]> {
+  // to_char devolve a data como texto. Sem ele, o driver criaria um Date no
+  // fuso do servidor, e o dia poderia mudar. As aspas preservam as maiúsculas.
+  const linhas = await banco.consultar<LancamentoSalvo>(
+    `SELECT id, tipo, valor_centavos AS "valorCentavos", descricao,
+            to_char(data, 'YYYY-MM-DD') AS data,
+            forma_pagamento AS "formaPagamento"
+     FROM lancamentos
+     WHERE ${NO_MES}
+     ORDER BY lancamentos.data DESC, id DESC`,
+    [primeiroDia(mes)],
+  );
+  // BIGINT chega como texto, porque pode passar do limite do number.
+  return linhas.map((l) => ({ ...l, valorCentavos: Number(l.valorCentavos) }));
 }
 
 /** Devolve false quando o lançamento não existe. */
-export function corrigir(banco: DatabaseSync, id: number, lancamento: Lancamento): boolean {
-  const { changes } = banco
-    .prepare(
-      `UPDATE lancamentos
-       SET tipo = ?, valor_centavos = ?, descricao = ?, data = ?, forma_pagamento = ?
-       WHERE id = ?`,
-    )
-    .run(...valores(lancamento), id);
-  return changes === 1;
+export async function corrigir(
+  banco: Banco,
+  id: number,
+  lancamento: Lancamento,
+): Promise<boolean> {
+  const alterados = await banco.consultar(
+    `UPDATE lancamentos
+     SET tipo = $1, valor_centavos = $2, descricao = $3, data = $4, forma_pagamento = $5
+     WHERE id = $6
+     RETURNING id`,
+    [...valores(lancamento), id],
+  );
+  return alterados.length === 1;
 }
 
 /** Devolve false quando o lançamento não existe. */
-export function excluir(banco: DatabaseSync, id: number): boolean {
-  return banco.prepare("DELETE FROM lancamentos WHERE id = ?").run(id).changes === 1;
+export async function excluir(banco: Banco, id: number): Promise<boolean> {
+  const excluidos = await banco.consultar(
+    "DELETE FROM lancamentos WHERE id = $1 RETURNING id",
+    [id],
+  );
+  return excluidos.length === 1;
 }
 
-export function totaisDoMes(banco: DatabaseSync, mes: string): Totais {
-  const { ganhos, gastos } = banco
-    .prepare(
-      `SELECT COALESCE(SUM(CASE WHEN tipo = 'ganho' THEN valor_centavos ELSE 0 END), 0) AS ganhos,
-              COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN valor_centavos ELSE 0 END), 0) AS gastos
-       FROM lancamentos
-       WHERE data LIKE ?1 || '-%'`,
-    )
-    .get(mes) as { ganhos: number; gastos: number };
+export async function totaisDoMes(banco: Banco, mes: string): Promise<Totais> {
+  const [linha] = await banco.consultar<{ ganhos: string; gastos: string }>(
+    `SELECT COALESCE(SUM(CASE WHEN tipo = 'ganho' THEN valor_centavos ELSE 0 END), 0) AS ganhos,
+            COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN valor_centavos ELSE 0 END), 0) AS gastos
+     FROM lancamentos
+     WHERE ${NO_MES}`,
+    [primeiroDia(mes)],
+  );
+  const ganhos = Number(linha!.ganhos);
+  const gastos = Number(linha!.gastos);
 
   return {
     ganhosCentavos: ganhos,
@@ -67,7 +80,14 @@ export function totaisDoMes(banco: DatabaseSync, mes: string): Totais {
   };
 }
 
+/** Filtro por intervalo, que consegue usar o índice da coluna data. */
+const NO_MES = `lancamentos.data >= $1::date AND lancamentos.data < $1::date + INTERVAL '1 month'`;
+
+function primeiroDia(mes: string): string {
+  return `${mes}-01`;
+}
+
 /** Na mesma ordem das colunas usada no INSERT e no UPDATE. */
-function valores(l: Lancamento) {
-  return [l.tipo, l.valorCentavos, l.descricao, l.data, l.formaPagamento] as const;
+function valores(l: Lancamento): unknown[] {
+  return [l.tipo, l.valorCentavos, l.descricao, l.data, l.formaPagamento];
 }

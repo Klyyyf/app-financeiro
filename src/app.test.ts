@@ -1,17 +1,23 @@
 import { once } from "node:events";
 import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { criarApp } from "./app.ts";
-import { abrirBanco } from "./banco.ts";
+import { abrirLocal, type Banco } from "./banco.ts";
 
-let banco: DatabaseSync;
+let banco: Banco;
 let servidor: Server;
 let porta: number;
 
+// Abrir o banco é lento, então os testes dividem um só, esvaziado a cada vez.
+beforeAll(async () => {
+  banco = await abrirLocal();
+}, 30_000);
+
+afterAll(() => banco.fechar());
+
 beforeEach(async () => {
-  banco = abrirBanco(":memory:");
+  await banco.executar("TRUNCATE lancamentos RESTART IDENTITY");
   // A porta 0 pede ao sistema qualquer porta livre.
   servidor = criarApp(banco, () => "2026-12-23").listen(0, "127.0.0.1");
   await once(servidor, "listening");
@@ -22,7 +28,6 @@ afterEach(async () => {
   servidor.close();
   servidor.closeAllConnections();
   await once(servidor, "close");
-  banco.close();
 });
 
 /** Faz a requisição e devolve o status e o corpo já convertido. */
@@ -90,7 +95,7 @@ test("sem mês, usa o mês atual", async () => {
   expect((await chamar("GET", "")).corpo.mes).toBe("2026-12");
 });
 
-test.each(["2026-13", "12/2026", "%25"])("recusa o mês %s", async (mes) => {
+test.each(["2026-13", "0000-12", "12/2026", "%25"])("recusa o mês %s", async (mes) => {
   expect((await chamar("GET", `?mes=${mes}`)).status).toBe(400);
 });
 
@@ -118,7 +123,7 @@ test.each([
   expect((await chamar("GET", "")).corpo.lancamentos).toEqual([{ id: 1, ...IFOOD }]);
 });
 
-test.each(["/99", "/abc"])("PUT em %s responde 404", async (caminho) => {
+test.each(["/99", "/abc", "/99999999999"])("PUT em %s responde 404", async (caminho) => {
   expect((await chamar("PUT", caminho, IFOOD)).status).toBe(404);
 });
 
@@ -146,7 +151,7 @@ describe("DELETE", () => {
     expect(lancamentos).toMatchObject([{ id: 2, descricao: "café" }]);
   });
 
-  test.each(["/99", "/abc"])("em %s responde 404", async (caminho) => {
+  test.each(["/99", "/abc", "/99999999999"])("em %s responde 404", async (caminho) => {
     expect(await chamar("DELETE", caminho)).toEqual({
       status: 404,
       corpo: { erro: "Lançamento não encontrado." },

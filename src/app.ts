@@ -1,13 +1,13 @@
-import type { DatabaseSync } from "node:sqlite";
 import express, { type ErrorRequestHandler, type Express } from "express";
-import { corrigir, listarDoMes, salvar, totaisDoMes, excluir } from "./lancamentos.ts";
+import type { Banco } from "./banco.ts";
+import { corrigir, excluir, listarDoMes, salvar, totaisDoMes } from "./lancamentos.ts";
 import { lerLinha } from "./lerLinha.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
 const NAO_ENCONTRADO = { erro: "Lançamento não encontrado." };
 
 /** Monta as rotas. O banco e a data vêm de fora para facilitar os testes. */
-export function criarApp(banco: DatabaseSync, hoje: () => string): Express {
+export function criarApp(banco: Banco, hoje: () => string): Express {
   const app = express();
 
   // Impede que um site aberto no navegador alcance a API usando outro domínio.
@@ -19,7 +19,7 @@ export function criarApp(banco: DatabaseSync, hoje: () => string): Express {
   // Converte o corpo JSON da requisição em objeto, disponível em req.body.
   app.use(express.json());
 
-  app.post("/api/lancamentos", (req, res) => {
+  app.post("/api/lancamentos", async (req, res) => {
     const linha: unknown = req.body?.linha;
     if (typeof linha !== "string") {
       res.status(400).json({ erro: "Envie a linha de texto do lançamento." });
@@ -30,39 +30,39 @@ export function criarApp(banco: DatabaseSync, hoje: () => string): Express {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    res.status(201).json(salvar(banco, resultado.lancamento));
+    res.status(201).json(await salvar(banco, resultado.lancamento));
   });
 
-  app.get("/api/lancamentos", (req, res) => {
+  app.get("/api/lancamentos", async (req, res) => {
     const mes = req.query.mes ?? hoje().slice(0, 7);
-    if (typeof mes !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+    if (typeof mes !== "string" || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
       res.status(400).json({ erro: "O mês precisa estar no formato AAAA-MM." });
       return;
     }
-    res.json({
-      mes,
-      totais: totaisDoMes(banco, mes),
-      lancamentos: listarDoMes(banco, mes),
-    });
+    const [totais, lancamentos] = await Promise.all([
+      totaisDoMes(banco, mes),
+      listarDoMes(banco, mes),
+    ]);
+    res.json({ mes, totais, lancamentos });
   });
 
-  app.put("/api/lancamentos/:id", (req, res) => {
-    const id = Number(req.params.id);
+  app.put("/api/lancamentos/:id", async (req, res) => {
+    const id = lerId(req.params.id);
     const resultado = validarLancamento(req.body);
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    if (!corrigir(banco, id, resultado.lancamento)) {
+    if (id === null || !(await corrigir(banco, id, resultado.lancamento))) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
     res.json({ id, ...resultado.lancamento });
   });
 
-  app.delete("/api/lancamentos/:id", (req, res) => {
-    const id = Number(req.params.id);
-    if (!excluir(banco, id)) {
+  app.delete("/api/lancamentos/:id", async (req, res) => {
+    const id = lerId(req.params.id);
+    if (id === null || !(await excluir(banco, id))) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
@@ -71,6 +71,12 @@ export function criarApp(banco: DatabaseSync, hoje: () => string): Express {
 
   app.use(tratarErro);
   return app;
+}
+
+/** Devolve null para um id que a coluna INTEGER do banco não aceita. */
+function lerId(texto: string): number | null {
+  const id = Number(texto);
+  return Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
 }
 
 // O Express reconhece um tratador de erros pelos quatro parâmetros.
