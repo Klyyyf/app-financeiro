@@ -74,7 +74,7 @@ export function lerLinha(linha: string, hoje: string): Resultado {
 }
 
 /** Lê "35", "35,9", "35.90" ou "1.234,56" sem passar por número decimal. */
-function lerValor(texto: string): number | null {
+export function lerValor(texto: string): number | null {
   const partes =
     texto.match(/^(\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/) ??
     texto.match(/^(\d+)(?:[.,](\d{1,2}))?$/);
