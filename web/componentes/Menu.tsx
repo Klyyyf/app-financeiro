@@ -15,7 +15,7 @@ const DENTRO_DE: Partial<Record<Tela, Tela>> = {
   reservas: "inicio",
   categorias: "estatisticas",
   convites: "perfil",
-  ajuda: "perfil",
+  ajuda: "inicio",
 };
 
 /** Embaixo no celular, na lateral no PC. A posição é decidida no CSS. */
@@ -23,7 +23,6 @@ export function Menu({ tela }: { tela: Tela }) {
   const ativa = DENTRO_DE[tela] ?? tela;
   return (
     <nav className="menu" aria-label="Menu principal">
-      <p className="marca">Financeiro</p>
       {ITENS.map(([item, rotulo]) => (
         <a key={item} href={endereco(item)} aria-current={item === ativa ? "page" : undefined}>
           <Icone nome={item} />

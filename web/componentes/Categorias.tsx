@@ -28,8 +28,8 @@ export function Categorias() {
       </a>
       <h1>Categorias</h1>
       <p className="dica">
-        Diga o que é essencial para você. Isso muda só o gráfico de essenciais, inclusive nos meses
-        passados.
+        Diga o que é essencial para você. Isso muda o gráfico e o filtro de essenciais, inclusive nos
+        meses passados.
       </p>
       {(erro ?? erroAoSalvar) && (
         <p className="erro" role="alert">

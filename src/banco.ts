@@ -138,6 +138,16 @@ const MIGRACOES: Migracao[] = [
     conteudo TEXT NOT NULL
   );
   CREATE INDEX regras_usuario ON regras (usuario_id);`,
+
+  // Quem pediu para entrar sem convite, e até qual novidade cada um já viu.
+  `CREATE TABLE pedidos_acesso (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE CHECK (email = lower(email)),
+    nome TEXT NOT NULL,
+    recusado BOOLEAN NOT NULL DEFAULT false,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  ALTER TABLE "user" ADD COLUMN "novidadesVistas" INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */

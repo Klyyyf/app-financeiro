@@ -24,10 +24,11 @@ export function listarConvidados(banco: Banco): Promise<Convidado[]> {
   );
 }
 
-/** Devolve false quando o e-mail já está na lista. */
+/** Devolve false quando o e-mail já está na lista. O convite responde ao pedido, se houver. */
 export async function adicionarConvidado(banco: Banco, email: string): Promise<boolean> {
   const novos = await banco.consultar(
-    "INSERT INTO convidados (email) VALUES ($1) ON CONFLICT (email) DO NOTHING RETURNING id",
+    `WITH respondido AS (DELETE FROM pedidos_acesso WHERE email = $1)
+     INSERT INTO convidados (email) VALUES ($1) ON CONFLICT (email) DO NOTHING RETURNING id`,
     [email],
   );
   return novos.length === 1;

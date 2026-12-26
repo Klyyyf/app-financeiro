@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { COOKIE_ACESSO, criarCookie } from "./acesso.ts";
 import type { Banco } from "./banco.ts";
 import { podeEntrar } from "./convidados.ts";
 
@@ -45,8 +46,14 @@ export function criarLogin(opcoes: Opcoes) {
       user: {
         create: {
           // Quem não foi convidado nem chega a ser gravado no banco.
-          before: async (usuario) => {
+          before: async (usuario, contexto) => {
             if (!(await podeEntrar(banco, dono, usuario.email))) {
+              // Permite pedir acesso sem digitar o e-mail, que o Google confirmou.
+              if (usuario.emailVerified) {
+                const pessoa = { email: usuario.email, nome: usuario.name };
+                const { valor, opcoes } = criarCookie(banco, pessoa, url.startsWith("https:"));
+                contexto?.setCookie(COOKIE_ACESSO, valor, opcoes);
+              }
               throw new APIError("FORBIDDEN", { code: "SEM_CONVITE", message: "SEM_CONVITE" });
             }
           },
