@@ -1,40 +1,65 @@
 import { once } from "node:events";
-import { request, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { criarApp } from "./app.ts";
 import { abrirLocal, type Banco } from "./banco.ts";
+import { criarLogin } from "./login.ts";
 
 let banco: Banco;
 let servidor: Server;
 let porta: number;
+let cookieDaAna: string;
+let cookieDaBia: string;
 
 // Abrir o banco é lento, então os testes dividem um só, esvaziado a cada vez.
+// Abrir o banco e criar contas é lento, então os testes dividem tudo, e só os
+// lançamentos são apagados a cada vez.
 beforeAll(async () => {
   banco = await abrirLocal();
-}, 30_000);
-
-afterAll(() => banco.fechar());
-
-beforeEach(async () => {
-  await banco.executar("TRUNCATE lancamentos RESTART IDENTITY");
-  // A porta 0 pede ao sistema qualquer porta livre.
-  servidor = criarApp(banco, () => "2026-12-23").listen(0, "127.0.0.1");
+  // A porta precisa ser conhecida antes, porque faz parte do endereço do login.
+  servidor = createServer().listen(0, "127.0.0.1");
   await once(servidor, "listening");
   porta = (servidor.address() as AddressInfo).port;
-});
 
-afterEach(async () => {
+  const login = criarLogin({
+    banco,
+    url: `http://127.0.0.1:${porta}`,
+    segredo: "NVq3tT0sYw8ZkR5uB1xLhC7mEaJ9dGfP",
+    google: { id: "id-do-google", segredo: "segredo-do-google" },
+    permitirSenha: true,
+  });
+  servidor.on("request", criarApp(banco, login, () => "2026-12-23"));
+
+  cookieDaAna = await criarConta("ana");
+  cookieDaBia = await criarConta("bia");
+}, 30_000);
+
+afterAll(async () => {
   servidor.close();
   servidor.closeAllConnections();
   await once(servidor, "close");
+  await banco.fechar();
 });
 
+beforeEach(() => banco.executar("TRUNCATE lancamentos RESTART IDENTITY"));
+
+/** Cria uma conta e devolve o cookie da sessão, como o navegador guardaria. */
+async function criarConta(nome: string): Promise<string> {
+  const resposta = await fetch(`http://127.0.0.1:${porta}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${porta}` },
+    body: JSON.stringify({ name: nome, email: `${nome}@exemplo.com`, password: "senha-de-teste" }),
+  });
+  if (!resposta.ok) throw new Error(await resposta.text());
+  return resposta.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+}
+
 /** Faz a requisição e devolve o status e o corpo já convertido. */
-async function chamar(metodo: string, caminho: string, corpo?: unknown) {
+async function chamar(metodo: string, caminho: string, corpo?: unknown, cookie = cookieDaAna) {
   const resposta = await fetch(`http://127.0.0.1:${porta}/api/lancamentos${caminho}`, {
     method: metodo,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Cookie: cookie },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
   const texto = await resposta.text();
@@ -70,7 +95,7 @@ test.each([
 test("JSON quebrado recebe 400", async () => {
   const resposta = await fetch(`http://127.0.0.1:${porta}/api/lancamentos`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Cookie: cookieDaAna },
     body: "{ linha:",
   });
   expect(resposta.status).toBe(400);
@@ -156,5 +181,86 @@ describe("DELETE", () => {
       status: 404,
       corpo: { erro: "Lançamento não encontrado." },
     });
+  });
+});
+
+describe("login", () => {
+  test.each([
+    ["GET", ""],
+    ["POST", ""],
+    ["PUT", "/1"],
+    ["DELETE", "/1"],
+  ])("%s sem sessão responde 401", async (metodo, caminho) => {
+    const corpo = metodo === "GET" ? undefined : { linha: "35 ifood" };
+    expect((await chamar(metodo, caminho, corpo, "")).status).toBe(401);
+  });
+
+  test("recusa um cookie adulterado", async () => {
+    const adulterado = cookieDaAna.replace(/=./, (c) => (c === "=A" ? "=B" : "=A"));
+    expect((await chamar("GET", "", undefined, adulterado)).status).toBe(401);
+  });
+
+  test("um usuário não vê, corrige nem exclui os lançamentos do outro", async () => {
+    await chamar("POST", "", { linha: "35 ifood ontem crédito" });
+
+    expect((await chamar("GET", "", undefined, cookieDaBia)).corpo.lancamentos).toEqual([]);
+    expect((await chamar("PUT", "/1", IFOOD, cookieDaBia)).status).toBe(404);
+    expect((await chamar("DELETE", "/1", undefined, cookieDaBia)).status).toBe(404);
+    expect((await chamar("GET", "")).corpo.lancamentos).toEqual([{ id: 1, ...IFOOD }]);
+  });
+
+  test("ignora um dono enviado no corpo", async () => {
+    const { id } = (await chamar("POST", "", { linha: "35 ifood", usuarioId: "bia" })).corpo;
+    await chamar("PUT", `/${id}`, { ...IFOOD, usuarioId: "bia" });
+    expect((await chamar("GET", "")).corpo.lancamentos).toHaveLength(1);
+  });
+
+  test("sair encerra a sessão no servidor", async () => {
+    const cookie = await criarConta("caio");
+    expect((await chamar("GET", "", undefined, cookie)).status).toBe(200);
+
+    await fetch(`http://127.0.0.1:${porta}/api/auth/sign-out`, {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: `http://127.0.0.1:${porta}` },
+    });
+
+    expect((await chamar("GET", "", undefined, cookie)).status).toBe(401);
+  });
+
+  test("entrar com o Google leva à página dele, com o endereço de volta certo", async () => {
+    const resposta = await fetch(`http://127.0.0.1:${porta}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${porta}` },
+      body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+    });
+    const destino = new URL((await resposta.json()).url);
+
+    expect(destino.hostname).toBe("accounts.google.com");
+    expect(destino.searchParams.get("redirect_uri")).toBe(
+      `http://127.0.0.1:${porta}/api/auth/callback/google`,
+    );
+  });
+
+  test("guarda o nome escolhido e que a pessoa já foi apresentada ao app", async () => {
+    const cabecalhos = {
+      "Content-Type": "application/json",
+      Cookie: await criarConta("davi"),
+      Origin: `http://127.0.0.1:${porta}`,
+    };
+    const usuario = async () => {
+      const resposta = await fetch(`http://127.0.0.1:${porta}/api/auth/get-session`, {
+        headers: cabecalhos,
+      });
+      return (await resposta.json()).user;
+    };
+    expect(await usuario()).toMatchObject({ name: "davi", apresentado: false });
+
+    await fetch(`http://127.0.0.1:${porta}/api/auth/update-user`, {
+      method: "POST",
+      headers: cabecalhos,
+      body: JSON.stringify({ name: "Davi", apresentado: true }),
+    });
+
+    expect(await usuario()).toMatchObject({ name: "Davi", apresentado: true });
   });
 });

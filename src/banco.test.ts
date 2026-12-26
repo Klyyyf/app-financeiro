@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { abrirLocal } from "./banco.ts";
 import { listarDoMes, salvar } from "./lancamentos.ts";
+import { criarUsuario } from "./testes/usuarios.ts";
 
 let pasta: string;
 
@@ -19,7 +20,8 @@ test("cria a pasta, mantém os lançamentos ao reabrir e recusa versão mais nov
   const caminho = join(pasta, "dados", "teste");
 
   const primeiro = await abrirLocal(caminho);
-  const salvo = await salvar(primeiro, {
+  await criarUsuario(primeiro, "ana");
+  const salvo = await salvar(primeiro, "ana", {
     tipo: "gasto",
     valorCentavos: 3500,
     descricao: "ifood",
@@ -29,7 +31,7 @@ test("cria a pasta, mantém os lançamentos ao reabrir e recusa versão mais nov
   await primeiro.fechar();
 
   const segundo = await abrirLocal(caminho);
-  expect(await listarDoMes(segundo, "2026-12")).toEqual([salvo]);
+  expect(await listarDoMes(segundo, "ana", "2026-12")).toEqual([salvo]);
   await segundo.executar("INSERT INTO migracoes (versao) VALUES (999)");
   await segundo.fechar();
 

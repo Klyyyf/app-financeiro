@@ -1,19 +1,36 @@
-import express, { type ErrorRequestHandler, type Express } from "express";
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
+import express, { type ErrorRequestHandler, type Express, type Response } from "express";
 import type { Banco } from "./banco.ts";
 import { corrigir, excluir, listarDoMes, salvar, totaisDoMes } from "./lancamentos.ts";
 import { lerLinha } from "./lerLinha.ts";
+import type { Login } from "./login.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
 const NAO_ENCONTRADO = { erro: "Lançamento não encontrado." };
 
-/** Monta as rotas. O banco e a data vêm de fora para facilitar os testes. */
-export function criarApp(banco: Banco, hoje: () => string): Express {
+/** Monta as rotas. O que elas usam vem de fora para facilitar os testes. */
+export function criarApp(banco: Banco, login: Login, hoje: () => string): Express {
   const app = express();
 
   // Impede que um site aberto no navegador alcance a API usando outro domínio.
   app.use((req, res, next) => {
     if (req.hostname === "127.0.0.1" || req.hostname === "localhost") next();
     else res.status(403).json({ erro: "Acesso permitido apenas neste computador." });
+  });
+
+  // Rotas de entrar, sair e consultar a sessão, prontas do Better Auth. Ficam
+  // antes do express.json() porque ele mesmo lê o corpo da requisição.
+  app.all("/api/auth/*splat", toNodeHandler(login));
+
+  // Daqui para baixo, só passa quem tem uma sessão válida no cookie.
+  app.use("/api/lancamentos", async (req, res, next) => {
+    const sessao = await login.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (sessao === null) {
+      res.status(401).json({ erro: "Entre na sua conta para continuar." });
+      return;
+    }
+    res.locals.usuarioId = sessao.user.id;
+    next();
   });
 
   // Converte o corpo JSON da requisição em objeto, disponível em req.body.
@@ -30,7 +47,7 @@ export function criarApp(banco: Banco, hoje: () => string): Express {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    res.status(201).json(await salvar(banco, resultado.lancamento));
+    res.status(201).json(await salvar(banco, usuarioDe(res), resultado.lancamento));
   });
 
   app.get("/api/lancamentos", async (req, res) => {
@@ -40,8 +57,8 @@ export function criarApp(banco: Banco, hoje: () => string): Express {
       return;
     }
     const [totais, lancamentos] = await Promise.all([
-      totaisDoMes(banco, mes),
-      listarDoMes(banco, mes),
+      totaisDoMes(banco, usuarioDe(res), mes),
+      listarDoMes(banco, usuarioDe(res), mes),
     ]);
     res.json({ mes, totais, lancamentos });
   });
@@ -53,7 +70,7 @@ export function criarApp(banco: Banco, hoje: () => string): Express {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    if (id === null || !(await corrigir(banco, id, resultado.lancamento))) {
+    if (id === null || !(await corrigir(banco, usuarioDe(res), id, resultado.lancamento))) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
@@ -62,7 +79,7 @@ export function criarApp(banco: Banco, hoje: () => string): Express {
 
   app.delete("/api/lancamentos/:id", async (req, res) => {
     const id = lerId(req.params.id);
-    if (id === null || !(await excluir(banco, id))) {
+    if (id === null || !(await excluir(banco, usuarioDe(res), id))) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
@@ -71,6 +88,11 @@ export function criarApp(banco: Banco, hoje: () => string): Express {
 
   app.use(tratarErro);
   return app;
+}
+
+/** Id de quem fez a requisição, colocado em res.locals pela checagem de sessão. */
+function usuarioDe(res: Response): string {
+  return res.locals.usuarioId;
 }
 
 /** Devolve null para um id que a coluna INTEGER do banco não aceita. */
