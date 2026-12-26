@@ -6,6 +6,7 @@ const RAIZ = join(import.meta.dirname, "..");
 
 const CHAVES = {
   BETTER_AUTH_SECRET: "segredo",
+  CHAVE_DADOS: "chave",
   GOOGLE_CLIENT_ID: "id",
   GOOGLE_CLIENT_SECRET: "segredo-google",
 };

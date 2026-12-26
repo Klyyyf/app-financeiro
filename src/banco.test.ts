@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { abrirLocal } from "./banco.ts";
+import { criarCifra } from "./cifra.ts";
 import { listarDoMes, salvar } from "./lancamentos.ts";
-import { criarUsuario } from "./testes/usuarios.ts";
+import { CIFRA, criarUsuario } from "./testes/usuarios.ts";
 
 let pasta: string;
 
@@ -16,10 +17,10 @@ afterEach(() => {
   rmSync(pasta, { recursive: true });
 });
 
-test("cria a pasta, mantém os lançamentos ao reabrir e recusa versão mais nova", async () => {
+test("cria a pasta, mantém os lançamentos ao reabrir e recusa outra chave ou versão mais nova", async () => {
   const caminho = join(pasta, "dados", "teste");
 
-  const primeiro = await abrirLocal(caminho);
+  const primeiro = await abrirLocal(CIFRA, caminho);
   await criarUsuario(primeiro, "ana");
   const salvo = await salvar(primeiro, "ana", {
     tipo: "gasto",
@@ -30,19 +31,47 @@ test("cria a pasta, mantém os lançamentos ao reabrir e recusa versão mais nov
   });
   await primeiro.fechar();
 
-  const segundo = await abrirLocal(caminho);
+  const segundo = await abrirLocal(CIFRA, caminho);
   expect(await listarDoMes(segundo, "ana", "2026-12")).toEqual([salvo]);
-  await segundo.executar("INSERT INTO migracoes (versao) VALUES (999)");
+  const outra = criarCifra(Buffer.alloc(32, 2).toString("base64"));
   await segundo.fechar();
+  await expect(abrirLocal(outra, caminho)).rejects.toThrow("CHAVE_DADOS");
 
-  await expect(abrirLocal(caminho)).rejects.toThrow("versão mais nova");
+  const terceiro = await abrirLocal(CIFRA, caminho);
+  await terceiro.executar("INSERT INTO migracoes (versao) VALUES (999)");
+  await terceiro.fechar();
+
+  await expect(abrirLocal(CIFRA, caminho)).rejects.toThrow("versão mais nova");
 }, 30_000);
 
 test("executar desfaz tudo quando um dos comandos falha", async () => {
-  const banco = await abrirLocal();
+  const banco = await abrirLocal(CIFRA);
   await expect(banco.executar("CREATE TABLE teste (id INTEGER); SELECT 1/0")).rejects.toThrow();
   expect(await banco.consultar("SELECT to_regclass('teste') AS tabela")).toEqual([
     { tabela: null },
   ]);
   await banco.fechar();
+}, 30_000);
+
+test("a migração cifra os lançamentos antigos sem perder nenhum", async () => {
+  const caminho = join(pasta, "antigo");
+  const banco = await abrirLocal(CIFRA, caminho);
+  await criarUsuario(banco, "ana");
+  // Volta a tabela ao formato anterior à cifra, com lançamentos legíveis.
+  await banco.executar(`
+    DROP TABLE conferencia_chave;
+    ALTER TABLE lancamentos DROP COLUMN conteudo,
+      ADD COLUMN valor_centavos BIGINT, ADD COLUMN descricao TEXT, ADD COLUMN forma_pagamento TEXT;
+    INSERT INTO lancamentos (tipo, data, usuario_id, valor_centavos, descricao, forma_pagamento)
+      VALUES ('gasto', '2026-12-01', 'ana', 3590, 'pão d''água', 'pix'),
+             ('ganho', '2026-12-02', 'ana', 300000, 'salário', NULL);
+    DELETE FROM migracoes WHERE versao = 4`);
+  await banco.fechar();
+
+  const migrado = await abrirLocal(CIFRA, caminho);
+  expect(await listarDoMes(migrado, "ana", "2026-12")).toMatchObject([
+    { tipo: "ganho", valorCentavos: 300000, descricao: "salário", formaPagamento: null },
+    { tipo: "gasto", valorCentavos: 3590, descricao: "pão d'água", formaPagamento: "pix" },
+  ]);
+  await migrado.fechar();
 }, 30_000);

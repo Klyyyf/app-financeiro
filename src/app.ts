@@ -1,7 +1,7 @@
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler, type Express, type Response } from "express";
 import type { Banco } from "./banco.ts";
-import { corrigir, excluir, listarDoMes, salvar, totaisDoMes } from "./lancamentos.ts";
+import { corrigir, excluir, listarDoMes, salvar, somar } from "./lancamentos.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
 import { lerLinha } from "./lerLinha.ts";
 import { foiConvidado, type Login } from "./login.ts";
@@ -73,11 +73,8 @@ export function criarApp({ banco, login, url, convidados, agora }: Opcoes): Expr
       res.status(400).json({ erro: "O mês precisa estar no formato AAAA-MM." });
       return;
     }
-    const [totais, lancamentos] = await Promise.all([
-      totaisDoMes(banco, usuarioDe(res), mes),
-      listarDoMes(banco, usuarioDe(res), mes),
-    ]);
-    res.json({ mes, totais, lancamentos });
+    const lancamentos = await listarDoMes(banco, usuarioDe(res), mes);
+    res.json({ mes, totais: somar(lancamentos), lancamentos });
   });
 
   app.put("/api/lancamentos/:id", async (req, res) => {

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { criarApp } from "./app.ts";
 import { abrirLocal, type Banco } from "./banco.ts";
 import { criarLogin } from "./login.ts";
+import { CIFRA } from "./testes/usuarios.ts";
 
 // 23/12 às 22h30 em São Paulo, quando em UTC já é dia 24.
 const AGORA = new Date("2026-12-24T01:30:00Z");
@@ -22,7 +23,7 @@ let cookieDaBia: string;
 // Abrir o banco e criar contas é lento, então os testes dividem tudo, e só os
 // lançamentos são apagados a cada vez.
 beforeAll(async () => {
-  banco = await abrirLocal();
+  banco = await abrirLocal(CIFRA);
   // A porta precisa ser conhecida antes, porque faz parte do endereço do login.
   servidor = createServer().listen(0, "127.0.0.1");
   await once(servidor, "listening");
@@ -307,9 +308,8 @@ describe("login", () => {
 
     expect(resposta.status).toBe(200);
     expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(401);
-    expect(await banco.consultar("SELECT descricao FROM lancamentos")).toEqual([
-      { descricao: "café" },
-    ]);
+    // Sobra só o café da Ana.
+    expect(await banco.consultar("SELECT id FROM lancamentos")).toEqual([{ id: 2 }]);
   });
 });
 

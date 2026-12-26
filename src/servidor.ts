@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import express, { type Express } from "express";
 import { criarApp } from "./app.ts";
 import { abrirLocal, abrirServidor } from "./banco.ts";
+import { criarCifra } from "./cifra.ts";
 import { lerConfig } from "./config.ts";
 import { criarLogin } from "./login.ts";
 
@@ -27,7 +28,10 @@ try {
   process.exit();
 }
 
-const banco = urlBanco ? await abrirServidor(urlBanco) : await abrirLocal(pastaBanco);
+const cifra = criarCifra(config.chaveDados);
+const banco = urlBanco
+  ? await abrirServidor(urlBanco, cifra)
+  : await abrirLocal(cifra, pastaBanco);
 const login = criarLogin({ banco, ...config });
 const app = criarApp({ banco, login, url, convidados, agora: () => new Date() });
 

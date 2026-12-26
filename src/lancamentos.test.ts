@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { abrirLocal, type Banco } from "./banco.ts";
-import { corrigir, excluir, listarDoMes, salvar, totaisDoMes } from "./lancamentos.ts";
+import { corrigir, excluir, listarDoMes, salvar, somar } from "./lancamentos.ts";
 import type { Lancamento } from "./lerLinha.ts";
-import { criarUsuario } from "./testes/usuarios.ts";
+import { CIFRA, criarUsuario } from "./testes/usuarios.ts";
 
 const ANA = "ana";
 const BIA = "bia";
@@ -11,7 +11,7 @@ let banco: Banco;
 
 // Abrir o banco é lento, então os testes dividem um só, esvaziado a cada vez.
 beforeAll(async () => {
-  banco = await abrirLocal();
+  banco = await abrirLocal(CIFRA);
 }, 30_000);
 
 afterAll(() => banco.fechar());
@@ -76,44 +76,45 @@ test("guarda a descrição como texto, mesmo que pareça SQL", async () => {
   expect(await descricoes("2026-12")).toEqual([descricao]);
 });
 
-test.each([
-  ["valor zero", { valorCentavos: 0 }],
-  ["valor quebrado", { valorCentavos: 35.9 }],
-  ["descrição vazia", { descricao: " " }],
-  ["data que não existe", { data: "2026-02-31" }],
-])("o banco recusa %s", async (_nome, mudancas) => {
-  await expect(salvar(banco, ANA, exemplo(mudancas))).rejects.toThrow();
+test("o banco recusa data que não existe", async () => {
+  await expect(salvar(banco, ANA, exemplo({ data: "2026-02-31" }))).rejects.toThrow();
 });
 
-describe("totais do mês", () => {
-  test("soma ganhos e gastos separados, só do mês pedido", async () => {
-    await salvar(banco, ANA, exemplo({ tipo: "ganho", valorCentavos: 300000 }));
-    await salvar(banco, ANA, exemplo({ valorCentavos: 3590 }));
-    await salvar(banco, ANA, exemplo({ valorCentavos: 10 }));
-    await salvar(banco, ANA, exemplo({ valorCentavos: 99999, data: "2026-11-30" }));
+test("quem abre o banco não lê valor, descrição nem pagamento", async () => {
+  const { id } = await salvar(
+    banco,
+    ANA,
+    exemplo({ valorCentavos: 987654, descricao: "farmácia", formaPagamento: "pix" }),
+  );
+  const ler = async () => JSON.stringify(await banco.consultar("SELECT * FROM lancamentos"));
+  expect(await ler()).not.toMatch(/987654|farm|pix/);
 
-    expect(await totaisDoMes(banco, ANA, "2026-12")).toEqual({
-      ganhosCentavos: 300000,
-      gastosCentavos: 3600,
-      saldoCentavos: 296400,
-    });
-  });
+  await corrigir(banco, ANA, id, exemplo({ valorCentavos: 123456, descricao: "dentista" }));
+  expect(await ler()).not.toMatch(/123456|dentista/);
+});
 
-  test("mês sem lançamentos dá zero", async () => {
-    expect(await totaisDoMes(banco, ANA, "2026-12")).toEqual({
-      ganhosCentavos: 0,
-      gastosCentavos: 0,
-      saldoCentavos: 0,
-    });
+test("soma ganhos e gastos separados", () => {
+  const lancamentos = [
+    exemplo({ tipo: "ganho", valorCentavos: 300000 }),
+    exemplo({ valorCentavos: 3590 }),
+    exemplo({ valorCentavos: 10 }),
+  ];
+  expect(somar(lancamentos)).toEqual({
+    ganhosCentavos: 300000,
+    gastosCentavos: 3600,
+    saldoCentavos: 296400,
   });
+});
+
+test("sem lançamentos, a soma é zero", () => {
+  expect(somar([])).toEqual({ ganhosCentavos: 0, gastosCentavos: 0, saldoCentavos: 0 });
 });
 
 describe("outro usuário", () => {
-  test("não vê nem soma lançamentos alheios", async () => {
+  test("não vê lançamentos alheios", async () => {
     await salvar(banco, ANA, exemplo());
 
     expect(await listarDoMes(banco, BIA, "2026-12")).toEqual([]);
-    expect((await totaisDoMes(banco, BIA, "2026-12")).gastosCentavos).toBe(0);
   });
 
   test("não corrige nem exclui lançamentos alheios", async () => {

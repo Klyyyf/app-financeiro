@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 import { abrirLocal } from "./banco.ts";
 import { criarLogin } from "./login.ts";
+import { CIFRA } from "./testes/usuarios.ts";
 
 test("sem permitirSenha, só existe a entrada pelo Google", async () => {
-  const banco = await abrirLocal();
+  const banco = await abrirLocal(CIFRA);
   const login = criarLogin({
     banco,
     url: "http://127.0.0.1:3210",

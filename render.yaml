@@ -18,6 +18,9 @@ services:
         value: 0.0.0.0
       - key: BETTER_AUTH_SECRET
         generateValue: true
+      # A mesma do .env. Sem ela, ninguém lê os lançamentos já gravados.
+      - key: CHAVE_DADOS
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
