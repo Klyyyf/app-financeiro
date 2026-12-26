@@ -4,9 +4,11 @@ import { login } from "../login.ts";
 type Props = {
   nome: string;
   onAjuda: () => void;
+  /** Só existe para o dono do app. */
+  onConvites?: () => void;
 };
 
-export function Conta({ nome, onAjuda }: Props) {
+export function Conta({ nome, onAjuda, onConvites }: Props) {
   const [erro, setErro] = useState(false);
 
   async function sair() {
@@ -18,6 +20,11 @@ export function Conta({ nome, onAjuda }: Props) {
   return (
     <header className="conta">
       <span>{nome}</span>
+      {onConvites && (
+        <button type="button" onClick={onConvites}>
+          Convites
+        </button>
+      )}
       <button type="button" onClick={onAjuda}>
         Como funciona
       </button>

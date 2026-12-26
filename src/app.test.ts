@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { criarApp } from "./app.ts";
 import { abrirLocal, type Banco } from "./banco.ts";
+import { adicionarConvidado } from "./convidados.ts";
 import { criarLogin } from "./login.ts";
 import { CIFRA } from "./testes/usuarios.ts";
 
@@ -14,8 +15,7 @@ const FUSO = "America/Sao_Paulo";
 let banco: Banco;
 let servidor: Server;
 let porta: number;
-// Mudar a lista durante um teste simula alguém que perdeu o convite.
-const convidados = new Set<string>();
+const DONO = "ana@exemplo.com";
 let cookieDaAna: string;
 let cookieDaBia: string;
 
@@ -33,12 +33,12 @@ beforeAll(async () => {
   const login = criarLogin({
     banco,
     url,
-    convidados,
+    dono: DONO,
     segredo: "NVq3tT0sYw8ZkR5uB1xLhC7mEaJ9dGfP",
     google: { id: "id-do-google", segredo: "segredo-do-google" },
     permitirSenha: true,
   });
-  servidor.on("request", criarApp({ banco, login, url, convidados, agora: () => AGORA }));
+  servidor.on("request", criarApp({ banco, login, url, dono: DONO, agora: () => AGORA }));
 
   cookieDaAna = await criarConta("ana");
   cookieDaBia = await criarConta("bia");
@@ -55,7 +55,7 @@ beforeEach(() => banco.executar("TRUNCATE lancamentos RESTART IDENTITY"));
 
 /** Cria uma conta e devolve o cookie da sessão, como o navegador guardaria. */
 async function criarConta(nome: string): Promise<string> {
-  convidados.add(`${nome}@exemplo.com`);
+  await adicionarConvidado(banco, `${nome}@exemplo.com`);
   const resposta = await fetch(`http://127.0.0.1:${porta}/api/auth/sign-up/email`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${porta}` },
@@ -66,8 +66,8 @@ async function criarConta(nome: string): Promise<string> {
 }
 
 /** Faz a requisição e devolve o status e o corpo já convertido. */
-async function chamar(metodo: string, caminho: string, corpo?: unknown, cookie = cookieDaAna) {
-  const resposta = await fetch(`http://127.0.0.1:${porta}/api/lancamentos${caminho}`, {
+async function chamar(metodo: string, caminho: string, corpo?: unknown, cookie = cookieDaAna, recurso = "lancamentos") {
+  const resposta = await fetch(`http://127.0.0.1:${porta}/api/${recurso}${caminho}`, {
     method: metodo,
     headers: { "Content-Type": "application/json", Cookie: cookie },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
@@ -287,7 +287,7 @@ describe("login", () => {
 
   test("perder o convite corta o acesso na hora", async () => {
     const cookie = await criarConta("eva");
-    convidados.delete("eva@exemplo.com");
+    await banco.consultar("DELETE FROM convidados WHERE email = 'eva@exemplo.com'");
     expect((await chamar("GET", "?mes=2026-12", undefined, cookie)).status).toBe(403);
   });
 
@@ -368,7 +368,7 @@ describe("volta do Google", () => {
   }
 
   test("deixa entrar quem foi convidado, sem guardar o token do Google aberto", async () => {
-    convidados.add("gabi@exemplo.com");
+    await adicionarConvidado(banco, "gabi@exemplo.com");
     const { destino, cookie } = await entrarComGoogle("Gabi@exemplo.com");
 
     expect(destino).toBe("/");
@@ -384,5 +384,73 @@ describe("volta do Google", () => {
 
     expect(destino).toContain("error=SEM_CONVITE");
     expect(await banco.consultar(`SELECT id FROM "user" WHERE email LIKE 'intruso%'`)).toEqual([]);
+  });
+});
+
+describe("convites", () => {
+  const convites = (metodo: string, caminho = "", corpo?: unknown, cookie = cookieDaAna) =>
+    chamar(metodo, caminho, corpo, cookie, "convidados");
+
+  beforeEach(async () => {
+    await banco.executar(
+      "DELETE FROM convidados WHERE email <> 'bia@exemplo.com'; ALTER TABLE convidados ALTER COLUMN id RESTART WITH 500",
+    );
+  });
+
+  test("o dono adiciona, edita e remove, e vê quem já entrou", async () => {
+    expect((await convites("POST", "", { email: " Leo@Gmail.com " })).status).toBe(201);
+    const { corpo } = await convites("GET");
+    expect(corpo).toMatchObject([
+      { email: "bia@exemplo.com", entrou: true },
+      { email: "leo@gmail.com", entrou: false },
+    ]);
+
+    const { id } = corpo[1];
+    expect((await convites("PUT", `/${id}`, { email: "leonardo@gmail.com" })).status).toBe(200);
+    expect((await convites("GET")).corpo[1].email).toBe("leonardo@gmail.com");
+
+    expect((await convites("DELETE", `/${id}`)).status).toBe(204);
+    expect((await convites("GET")).corpo).toHaveLength(1);
+  });
+
+  test("um convidado não vê nem muda a lista", async () => {
+    const corpo = { email: "intruso@gmail.com" };
+    expect((await convites("GET", "", undefined, cookieDaBia)).status).toBe(403);
+    expect((await convites("POST", "", corpo, cookieDaBia)).status).toBe(403);
+    expect((await convites("PUT", "/1", corpo, cookieDaBia)).status).toBe(403);
+    expect((await convites("DELETE", "/1", undefined, cookieDaBia)).status).toBe(403);
+    expect((await convites("GET")).corpo).toHaveLength(1);
+  });
+
+  test("sem sessão, nada responde", async () => {
+    expect((await convites("GET", "", undefined, "")).status).toBe(401);
+  });
+
+  test.each([undefined, 3, "", "leo", "leo@gmail", "a@x.com,b@x.com"])(
+    "recusa o e-mail %j",
+    async (email) => {
+      expect((await convites("POST", "", { email })).status).toBe(400);
+    },
+  );
+
+  test("recusa e-mails repetidos, inclusive o do dono", async () => {
+    await convites("POST", "", { email: "leo@gmail.com" });
+    const { id } = (await convites("GET")).corpo[1];
+
+    for (const email of ["BIA@exemplo.com", DONO]) {
+      expect((await convites("POST", "", { email })).status).toBe(409);
+      expect((await convites("PUT", `/${id}`, { email })).status).toBe(409);
+    }
+  });
+
+  test("editar e remover um convite que não existe responde 404", async () => {
+    expect((await convites("PUT", "/99999", { email: "x@gmail.com" })).status).toBe(404);
+    expect((await convites("DELETE", "/99999")).status).toBe(404);
+  });
+
+  test("só o dono é apontado como dono", async () => {
+    const eu = (cookie: string) => chamar("GET", "", undefined, cookie, "eu");
+    expect((await eu(cookieDaAna)).corpo).toEqual({ dono: true });
+    expect((await eu(cookieDaBia)).corpo).toEqual({ dono: false });
   });
 });

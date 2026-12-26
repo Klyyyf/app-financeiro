@@ -1,3 +1,4 @@
+import type { Convidado } from "../src/convidados.ts";
 import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
 import type { Lancamento } from "../src/lerLinha.ts";
 
@@ -8,28 +9,39 @@ export type DadosDoMes = {
 };
 
 export function listarMes(mes: string): Promise<DadosDoMes> {
-  return chamar("GET", `?mes=${mes}`);
+  return chamar("GET", `lancamentos?mes=${mes}`);
 }
 
 export function criar(linha: string): Promise<LancamentoSalvo> {
   // O servidor pode estar em outro país, então precisa saber o fuso daqui.
   const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return chamar("POST", "", { linha, fuso });
+  return chamar("POST", "lancamentos", { linha, fuso });
 }
 
 export function corrigir(id: number, lancamento: Lancamento): Promise<LancamentoSalvo> {
-  return chamar("PUT", `/${id}`, lancamento);
+  return chamar("PUT", `lancamentos/${id}`, lancamento);
 }
 
 export function excluir(id: number): Promise<void> {
-  return chamar("DELETE", `/${id}`);
+  return chamar("DELETE", `lancamentos/${id}`);
 }
+
+export function buscarEu(): Promise<{ dono: boolean }> {
+  return chamar("GET", "eu");
+}
+
+export const convites = {
+  listar: (): Promise<Convidado[]> => chamar("GET", "convidados"),
+  adicionar: (email: string): Promise<void> => chamar("POST", "convidados", { email }),
+  editar: (id: number, email: string): Promise<void> => chamar("PUT", `convidados/${id}`, { email }),
+  remover: (id: number): Promise<void> => chamar("DELETE", `convidados/${id}`),
+};
 
 /** Faz a requisição e lança um Error com mensagem pronta para mostrar na tela. */
 async function chamar<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
   let resposta: Response;
   try {
-    resposta = await fetch(`/api/lancamentos${caminho}`, {
+    resposta = await fetch(`/api/${caminho}`, {
       method: metodo,
       headers: { "Content-Type": "application/json" },
       body: corpo === undefined ? undefined : JSON.stringify(corpo),

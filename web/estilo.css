@@ -266,8 +266,20 @@ footer {
   gap: 1rem;
 }
 
+.convidado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.convidado .descricao,
+.convidado input {
+  flex: 1 1 14rem;
+}
+
 .item time,
-.item small {
+.lista small {
   color: var(--suave);
 }
 

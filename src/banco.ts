@@ -101,6 +101,12 @@ const MIGRACOES: Migracao[] = [
     "count" INTEGER NOT NULL,
     "lastRequest" BIGINT NOT NULL
   )`,
+
+  // Quem pode entrar, além do dono. Sempre em minúsculas.
+  `CREATE TABLE convidados (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE CHECK (email = lower(email))
+  )`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */

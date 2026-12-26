@@ -4,7 +4,10 @@ import type { Banco } from "./banco.ts";
 import { corrigir, excluir, listarDoMes, salvar, somar } from "./lancamentos.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
 import { lerLinha } from "./lerLinha.ts";
-import { foiConvidado, type Login } from "./login.ts";
+import { podeEntrar } from "./convidados.ts";
+import { lerId } from "./lerId.ts";
+import type { Login } from "./login.ts";
+import { rotasConvidados } from "./rotasConvidados.ts";
 import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
@@ -14,12 +17,12 @@ type Opcoes = {
   banco: Banco;
   login: Login;
   url: string;
-  convidados: ReadonlySet<string>;
+  dono: string;
   agora: () => Date;
 };
 
 /** Monta as rotas. O que elas usam vem de fora para facilitar os testes. */
-export function criarApp({ banco, login, url, convidados, agora }: Opcoes): Express {
+export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
   const app = express();
 
   app.disable("x-powered-by");
@@ -31,22 +34,38 @@ export function criarApp({ banco, login, url, convidados, agora }: Opcoes): Expr
 
   // Daqui para baixo, só passa quem tem uma sessão válida no cookie e continua
   // na lista. Assim, tirar alguém dela vale na hora, mesmo já tendo entrado.
-  app.use("/api/lancamentos", async (req, res, next) => {
+  app.use("/api", async (req, res, next) => {
     const sessao = await login.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (sessao === null) {
       res.status(401).json({ erro: "Entre na sua conta para continuar." });
       return;
     }
-    if (!foiConvidado(convidados, sessao.user.email)) {
+    if (!(await podeEntrar(banco, dono, sessao.user.email))) {
       res.status(403).json({ erro: "Este app é só para convidados." });
       return;
     }
     res.locals.usuarioId = sessao.user.id;
+    res.locals.ehDono = sessao.user.email.toLowerCase() === dono;
     next();
   });
 
   // Converte o corpo JSON da requisição em objeto, disponível em req.body.
   app.use(express.json());
+
+  // Diz à tela se deve mostrar o botão de convites.
+  app.get("/api/eu", (_req, res) => {
+    res.json({ dono: res.locals.ehDono });
+  });
+
+  // Esconder o botão não protege nada: quem barra os outros é o servidor.
+  app.use(
+    "/api/convidados",
+    (_req, res, next) => {
+      if (res.locals.ehDono) next();
+      else res.status(403).json({ erro: "Só o dono do app gerencia os convites." });
+    },
+    rotasConvidados(banco, dono),
+  );
 
   app.post("/api/lancamentos", async (req, res) => {
     const linha: unknown = req.body?.linha;
@@ -117,12 +136,6 @@ function lerHoje(agora: Date, fuso: unknown): string | null {
 /** Id de quem fez a requisição, colocado em res.locals pela checagem de sessão. */
 function usuarioDe(res: Response): string {
   return res.locals.usuarioId;
-}
-
-/** Devolve null para um id que a coluna INTEGER do banco não aceita. */
-function lerId(texto: string): number | null {
-  const id = Number(texto);
-  return Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
 }
 
 // O Express reconhece um tratador de erros pelos quatro parâmetros.
