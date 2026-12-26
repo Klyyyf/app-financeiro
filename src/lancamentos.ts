@@ -26,6 +26,7 @@ const CAMPOS_NOVOS = {
   parcela: null,
   categoria: null,
   objetivoId: null,
+  recebido: false,
 };
 
 type Linha = Pick<LancamentoSalvo, "id" | "tipo" | "data"> & { conteudo: string };
@@ -232,7 +233,11 @@ export async function excluir(banco: Banco, usuarioId: string, id: number): Prom
 /** Soma aqui, e não no SQL, porque o banco não consegue ler os valores. */
 export function somar(lancamentos: Lancamento[]): Totais {
   const somas = { gasto: 0, ganho: 0, reserva: 0, retirada: 0 };
-  for (const { tipo, valorCentavos } of lancamentos) somas[tipo] += valorCentavos;
+  for (const { tipo, valorCentavos, recebido } of lancamentos) {
+    somas[tipo] += valorCentavos;
+    // Entra e já é guardado: soma nos dois, e o saldo não muda.
+    if (recebido) somas.ganho += valorCentavos;
+  }
   const reservadoCentavos = somas.reserva - somas.retirada;
   return {
     ganhosCentavos: somas.ganho,

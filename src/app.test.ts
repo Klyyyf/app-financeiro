@@ -88,6 +88,7 @@ const IFOOD = {
   parcela: null,
   categoria: "Restaurantes",
   objetivoId: null,
+  recebido: false,
 };
 
 test("cria um lançamento a partir da linha", async () => {
@@ -910,6 +911,30 @@ describe("categorias e reservas", () => {
       reservadoCentavos: 10000,
       saldoCentavos: 90000,
     });
+  });
+
+  test("o que chega direto na reserva conta como ganho e não muda o saldo", async () => {
+    const totais = async () => (await doMes()).totais;
+    const guardado = { ganhosCentavos: 0, gastosCentavos: 0, reservadoCentavos: 20000, saldoCentavos: -20000 };
+    const recebido = { ...guardado, ganhosCentavos: 20000, saldoCentavos: 0 };
+    const { id, ...reserva } = (await lancar("+200 reserva viagem")).corpo;
+    expect(await totais()).toEqual(recebido);
+    expect(await saldo()).toBe(20000);
+
+    // Dá para trocar depois, nos dois sentidos.
+    await chamar("PUT", `/${id}`, { ...reserva, recebido: false });
+    expect(await totais()).toEqual(guardado);
+    await chamar("PUT", `/${id}`, { ...reserva, recebido: true });
+    expect(await totais()).toEqual(recebido);
+    expect((await chamar("GET", "/2026-12", undefined, cookieDaAna, "resumo")).corpo.totais).toEqual(recebido);
+
+    // Numa retirada ou num gasto, a marca não vale.
+    const retirada = (await lancar("50 retirada viagem")).corpo;
+    const gasto = (await lancar("10 café")).corpo;
+    for (const l of [retirada, gasto]) {
+      const { corpo } = await chamar("PUT", `/${l.id}`, { ...l, recebido: true });
+      expect(corpo.recebido).toBe(false);
+    }
   });
 
   test("não deixa retirar mais do que há, nem de um objetivo que não existe", async () => {

@@ -22,6 +22,7 @@ test("lê a linha completa", () => {
     parcela: null,
     categoria: "Restaurantes",
     objetivoId: null,
+    recebido: false,
   });
 });
 
@@ -204,6 +205,13 @@ describe("reservas", () => {
     ["50 reserva dinheiro", "reserva", "dinheiro", HOJE],
   ])("%s", (linha, tipo, descricao, data) => {
     expect(ler(linha)).toMatchObject({ tipo, descricao, data, formaPagamento: null });
+  });
+
+  test("com +, o dinheiro acabou de chegar", () => {
+    expect(ler("+200 reserva viagem")).toMatchObject({ tipo: "reserva", recebido: true });
+    expect(ler("200 reserva viagem").recebido).toBe(false);
+    expect(ler("+100 retirada viagem").recebido).toBe(false);
+    expect(ler("+3000 salário").recebido).toBe(false);
   });
 
   test("só vale logo depois do valor", () => {

@@ -22,6 +22,8 @@ export type Lancamento = {
   categoria: Categoria | null;
   /** Para que é o dinheiro guardado. Só em reservas e retiradas. */
   objetivoId: number | null;
+  /** Só em reservas: o dinheiro acabou de chegar, então conta também como ganho. */
+  recebido: boolean;
 };
 
 /** Limite dos nomes de cartões e objetivos. */
@@ -83,7 +85,8 @@ export function lerLinha(
 
   const movimento = normalizar(palavras[0] ?? "");
   if (movimento === "reserva" || movimento === "retirada") {
-    return lerReserva(movimento, valorCentavos, palavras.slice(1), data);
+    const recebido = movimento === "reserva" && partes?.[1] === "+";
+    return lerReserva(movimento, valorCentavos, palavras.slice(1), data, recebido);
   }
 
   const tipo = partes?.[1] === "+" ? "ganho" : "gasto";
@@ -122,6 +125,7 @@ export function lerLinha(
       parcela: null,
       categoria: tipo === "gasto" ? classificar(descricao, escolhas) : null,
       objetivoId: null,
+      recebido: false,
     },
     parcelas,
   };
@@ -136,6 +140,7 @@ function lerReserva(
   valorCentavos: number,
   palavras: string[],
   data: string,
+  recebido: boolean,
 ): Resultado {
   // A forma de pagamento não importa aqui, mas não pode virar parte do nome.
   if (palavras.length > 1) retirarUltima(palavras, ehForma);
@@ -160,6 +165,7 @@ function lerReserva(
       parcela: null,
       categoria: null,
       objetivoId: null,
+      recebido,
     },
     parcelas: 1,
   };

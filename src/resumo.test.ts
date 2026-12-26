@@ -16,6 +16,7 @@ function exemplo(mudancas: Partial<LancamentoSalvo>): LancamentoSalvo {
     parcela: null,
     categoria: null,
     objetivoId: null,
+    recebido: false,
     ...mudancas,
   };
 }

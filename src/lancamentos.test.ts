@@ -35,6 +35,7 @@ function exemplo(mudancas: Partial<Lancamento> = {}): Lancamento {
     parcela: null,
     categoria: "Restaurantes",
     objetivoId: null,
+    recebido: false,
     ...mudancas,
   };
 }
