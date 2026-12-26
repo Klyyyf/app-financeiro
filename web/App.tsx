@@ -40,7 +40,7 @@ export function App() {
           recarregar();
         }}
       />
-      <SeletorMes mes={mes} />
+      <SeletorMes mes={mes} onMudar={setMes} />
       {erro && (
         <p className="erro" role="alert">
           {erro}

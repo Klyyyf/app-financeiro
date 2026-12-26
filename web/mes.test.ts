@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { somarMeses } from "./mes.ts";
 
-// EXERCÍCIO: apague o ".skip" para ligar estes testes.
-describe.skip("somarMeses", () => {
+describe("somarMeses", () => {
   test.each([
     ["2026-05", 1, "2026-06"],
     ["2026-05", -1, "2026-04"],
