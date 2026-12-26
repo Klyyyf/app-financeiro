@@ -10,9 +10,12 @@
   --realce: light-dark(#e6edfb, #22304d);
   --positivo: light-dark(#047857, #34d399);
   --alerta: light-dark(#b3261e, #ff9d94);
-  /* Par conferido para daltonismo nos dois temas. */
+  /* Pares conferidos para daltonismo nos dois temas. */
   --serie-ganhos: light-dark(#059669, #10b981);
   --serie-gastos: light-dark(#2563eb, #3b82f6);
+  --serie-essencial: light-dark(#7c3aed, #8b5cf6);
+  --serie-nao-essencial: #d97706;
+  --serie-sem-definicao: light-dark(#7c8aa0, #6b7a92);
 
   --menu-embaixo: calc(4rem + env(safe-area-inset-bottom));
 
@@ -347,26 +350,81 @@ button[type="submit"]:hover,
 
 .item {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template:
+    "descricao descricao valor valor" auto
+    "data categoria categoria acoes" auto / auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0 0.5rem;
+  gap: 0 0.3rem;
 }
 
-.item .descricao,
-.item .valor {
-  grid-row: 1;
+.item .descricao {
+  grid-area: descricao;
+}
+
+.item .categoria {
+  grid-area: categoria;
 }
 
 .item time {
+  grid-area: data;
   color: var(--suave);
   font-variant-numeric: tabular-nums;
 }
 
 .item .valor {
+  grid-area: valor;
   text-align: right;
 }
 
+/* O select fica invisível por cima da etiqueta e aumenta a área de toque. */
+.categoria {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+  font-size: 0.75rem;
+}
+
+.categoria span {
+  padding: 0.1rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 1rem;
+  background: var(--realce);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoria select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.categoria:hover span {
+  border-color: var(--destaque);
+}
+
+.categoria:focus-within span {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.definicao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .item .acoes {
+  grid-area: acoes;
+  gap: 0;
   justify-content: flex-end;
 }
 
@@ -427,6 +485,65 @@ button[type="submit"]:hover,
   color: var(--texto);
   font-size: 1rem;
   cursor: pointer;
+}
+
+/* Reservas e filtros */
+
+.atalho-reservas {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.atalho-reservas:hover {
+  border-color: var(--destaque);
+}
+
+.atalho-reservas .valor {
+  margin-left: auto;
+}
+
+.objetivo {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+
+.objetivo progress,
+.objetivo small {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.objetivo progress {
+  width: 100%;
+  height: 0.6rem;
+  accent-color: var(--destaque);
+}
+
+.filtros {
+  margin-bottom: 0.5rem;
+}
+
+.filtros summary {
+  width: fit-content;
+  padding: 0.6rem 0;
+  color: var(--destaque);
+  cursor: pointer;
+}
+
+.filtros .painel {
+  margin-bottom: 0.5rem;
+}
+
+.achados {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--suave);
 }
 
 /* Faturas */
@@ -524,6 +641,10 @@ button[type="submit"]:hover,
   text-align: right;
 }
 
+.meses .reservado {
+  grid-column: 1 / -1;
+}
+
 .meses .valor small {
   display: none;
 }
@@ -547,19 +668,38 @@ button[type="submit"]:hover,
   font-weight: 600;
 }
 
-.serie-ganhos::before,
-.serie-gastos::before {
-  content: "";
+.leitura small,
+.barras small {
+  color: var(--suave);
+  font-weight: 400;
+}
+
+.amostra {
   display: inline-block;
   width: 0.7rem;
   height: 0.7rem;
   margin-right: 0.35rem;
   border-radius: 2px;
+}
+
+.serie-ganhos {
   background: var(--serie-ganhos);
 }
 
-.serie-gastos::before {
+.serie-gastos {
   background: var(--serie-gastos);
+}
+
+.serie-essencial {
+  background: var(--serie-essencial);
+}
+
+.serie-nao-essencial {
+  background: var(--serie-nao-essencial);
+}
+
+.serie-sem-definicao {
+  background: var(--serie-sem-definicao);
 }
 
 .grafico {
@@ -632,16 +772,29 @@ button[type="submit"]:hover,
   height: var(--altura);
 }
 
-.barra-ganhos,
-.barra-gastos {
+.par span {
   width: 34%;
   max-width: 1.25rem;
   border-radius: 4px 4px 0 0;
-  background: var(--serie-ganhos);
 }
 
-.barra-gastos {
-  background: var(--serie-gastos);
+.pilha {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  height: var(--altura);
+}
+
+.pilha span {
+  width: 60%;
+  max-width: 1.75rem;
+  /* Separa as partes sem mudar a altura delas. */
+  border-top: 2px solid var(--painel);
+}
+
+.pilha span:last-child {
+  border-top: 0;
+  border-radius: 4px 4px 0 0;
 }
 
 .rotulo {
@@ -850,7 +1003,7 @@ button[type="submit"]:hover,
 
   .totais,
   .leitura {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   }
 
   .totais .saldo {
@@ -862,22 +1015,13 @@ button[type="submit"]:hover,
     font-size: 1.5rem;
   }
 
-  .leitura {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
   .lista {
     padding-block: 0.25rem;
   }
 
   .item {
-    grid-template-columns: 6rem 1fr auto auto;
+    grid-template: "data descricao categoria valor acoes" auto / 6rem 1fr 9rem minmax(7rem, auto) auto;
     gap: 1rem;
-  }
-
-  .item .descricao,
-  .item .valor {
-    grid-row: auto;
   }
 
   .correcao {
@@ -885,7 +1029,7 @@ button[type="submit"]:hover,
   }
 
   .meses a {
-    grid-template-columns: 1fr repeat(3, 10rem);
+    grid-template-columns: minmax(5.5rem, 1fr) repeat(4, minmax(0, 7.5rem));
     padding-inline: 1.25rem;
   }
 
@@ -894,8 +1038,12 @@ button[type="submit"]:hover,
     text-align: right;
   }
 
-  .meses .valor {
+  .meses .reservado {
     grid-column: 4;
+  }
+
+  .meses .valor {
+    grid-column: 5;
   }
 
   .meses .vazio {

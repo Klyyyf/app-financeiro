@@ -20,6 +20,8 @@ test("lê a linha completa", () => {
     cartaoId: null,
     fatura: null,
     parcela: null,
+    categoria: "Restaurantes",
+    objetivoId: null,
   });
 });
 
@@ -183,5 +185,32 @@ describe("cartões e parcelas", () => {
 
   test.each(["10 bala 0x crédito", "0,05 bala 10x crédito"])("recusa %s", (linha) => {
     expect(lerLinha(linha, HOJE)).toMatchObject({ ok: false });
+  });
+});
+
+test("o gasto sai com a categoria da descrição, e o ganho sem nenhuma", () => {
+  expect(ler("35 uber ontem pix").categoria).toBe("Transporte");
+  expect(ler("+35 uber devolveu").categoria).toBeNull();
+  const escolhas = [{ texto: "uber", categoria: "Lazer" as const }];
+  expect(lerLinha("35 uber", HOJE, [], escolhas)).toMatchObject({ lancamento: { categoria: "Lazer" } });
+});
+
+describe("reservas", () => {
+  test.each([
+    ["200 reserva viagem", "reserva", "viagem", HOJE],
+    ["200 Reserva para a viagem ontem", "reserva", "a viagem", "2026-12-22"],
+    ["100 retirada da casa nova pix", "retirada", "casa nova", HOJE],
+    ["+100 retirada viagem", "retirada", "viagem", HOJE],
+    ["50 reserva dinheiro", "reserva", "dinheiro", HOJE],
+  ])("%s", (linha, tipo, descricao, data) => {
+    expect(ler(linha)).toMatchObject({ tipo, descricao, data, formaPagamento: null });
+  });
+
+  test("só vale logo depois do valor", () => {
+    expect(ler("300 hotel reserva")).toMatchObject({ tipo: "gasto", descricao: "hotel reserva" });
+  });
+
+  test.each(["200 reserva", "200 retirada ontem", `200 reserva ${"a".repeat(31)}`])("recusa %s", (linha) => {
+    expect(lerLinha(linha, HOJE)).toMatchObject({ ok: false, erro: expect.stringContaining("objetivo") });
   });
 });

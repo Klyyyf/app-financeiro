@@ -32,6 +32,8 @@ test("cria a pasta, mantém os lançamentos ao reabrir e recusa outra chave ou v
     cartaoId: null,
     fatura: null,
     parcela: null,
+    categoria: "Restaurantes",
+    objetivoId: null,
   });
   await primeiro.fechar();
 
@@ -63,7 +65,7 @@ test("a migração cifra os lançamentos antigos sem perder nenhum", async () =>
   await criarUsuario(banco, "ana");
   // Volta a tabela ao formato anterior à cifra, com lançamentos legíveis.
   await banco.executar(`
-    DROP TABLE conferencia_chave, "rateLimit", convidados, cartoes;
+    DROP TABLE conferencia_chave, "rateLimit", convidados, cartoes, objetivos, regras;
     ALTER TABLE lancamentos DROP COLUMN conteudo, DROP COLUMN compra,
       ADD COLUMN valor_centavos BIGINT, ADD COLUMN descricao TEXT, ADD COLUMN forma_pagamento TEXT;
     INSERT INTO lancamentos (tipo, data, usuario_id, valor_centavos, descricao, forma_pagamento)
@@ -74,8 +76,8 @@ test("a migração cifra os lançamentos antigos sem perder nenhum", async () =>
 
   const migrado = await abrirLocal(CIFRA, caminho);
   expect(await listarDoMes(migrado, "ana", "2026-12")).toMatchObject([
-    { tipo: "ganho", valorCentavos: 300000, descricao: "salário", formaPagamento: null },
-    { tipo: "gasto", valorCentavos: 3590, descricao: "pão d'água", formaPagamento: "pix" },
+    { tipo: "ganho", valorCentavos: 300000, descricao: "salário", formaPagamento: null, categoria: null },
+    { tipo: "gasto", valorCentavos: 3590, descricao: "pão d'água", formaPagamento: "pix", categoria: "Mercado" },
   ]);
   await migrado.fechar();
 }, 30_000);

@@ -1,7 +1,9 @@
+import type { Categoria, Essenciais } from "../src/categorias.ts";
 import type { Cartao, DadosDoCartao } from "../src/cartoes.ts";
 import type { Convidado } from "../src/convidados.ts";
 import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
 import type { Lancamento } from "../src/lerLinha.ts";
+import type { DadosDoObjetivo, Objetivo } from "../src/reservas.ts";
 import type { ResumoDoAno } from "../src/resumo.ts";
 
 export type DadosDoMes = {
@@ -35,6 +37,21 @@ export function corrigir(id: number, lancamento: Lancamento): Promise<Lancamento
   return chamar("PUT", `lancamentos/${id}`, lancamento);
 }
 
+/** Devolve quantas compras com o mesmo nome ficaram em outra categoria. */
+export function mudarCategoria(
+  id: number,
+  categoria: Categoria,
+  todos = false,
+): Promise<{ outros: number }> {
+  return chamar("PUT", `lancamentos/${id}/categoria`, { categoria, todos });
+}
+
+export const categorias = {
+  listar: (): Promise<Essenciais> => chamar("GET", "categorias"),
+  definir: (categoria: Categoria, essencial: boolean | null): Promise<void> =>
+    chamar("PUT", "categorias", { categoria, essencial }),
+};
+
 export function excluir(id: number): Promise<void> {
   return chamar("DELETE", `lancamentos/${id}`);
 }
@@ -50,6 +67,12 @@ export const cartoes = {
   criar: (dados: CartaoEnviado): Promise<void> => chamar("POST", "cartoes", dados),
   editar: (id: number, dados: CartaoEnviado): Promise<void> => chamar("PUT", `cartoes/${id}`, dados),
   excluir: (id: number): Promise<void> => chamar("DELETE", `cartoes/${id}`),
+};
+
+export const reservas = {
+  listar: (): Promise<Objetivo[]> => chamar("GET", "reservas"),
+  editar: (id: number, dados: DadosDoObjetivo): Promise<void> => chamar("PUT", `reservas/${id}`, dados),
+  excluir: (id: number): Promise<void> => chamar("DELETE", `reservas/${id}`),
 };
 
 export const convites = {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
 import { dataDeHoje } from "../../src/dataDeHoje.ts";
 import { dataDaVirada } from "../../src/faturas.ts";
-import { lerLinha } from "../../src/lerLinha.ts";
+import { ehReserva, lerLinha } from "../../src/lerLinha.ts";
 import { parcelar } from "../../src/parcelar.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 
@@ -38,6 +38,12 @@ const PASSOS = [
     titulo: "Ganhos começam com +",
     texto: "Sem o sinal, o lançamento é um gasto. Os totais do mês mostram quanto entrou, quanto saiu e o saldo.",
     exemplo: "+3000 salário",
+  },
+  {
+    titulo: "Categorias e reservas",
+    texto:
+      "O app escolhe a categoria de cada gasto pela descrição. Se errar, toque nela na lista e escolha outra: ele aprende para a próxima. Para guardar dinheiro, escreva reserva e o objetivo. Para usar o que guardou, escreva retirada.",
+    exemplo: "200 reserva viagem",
   },
   {
     titulo: "Errou? É só corrigir",
@@ -102,6 +108,7 @@ function Experimento({ exemplo, cartoes }: { exemplo: string; cartoes?: Cartao[]
   const [linha, setLinha] = useState(exemplo);
   const resultado = lerLinha(linha, dataDeHoje(), cartoes);
   const parcelas = resultado.ok ? parcelar(resultado.lancamento, resultado.parcelas) : [];
+  const reserva = resultado.ok && ehReserva(resultado.lancamento);
   const cartao = cartoes?.find((c) => resultado.ok && c.id === resultado.lancamento.cartaoId);
 
   return (
@@ -121,17 +128,25 @@ function Experimento({ exemplo, cartoes }: { exemplo: string; cartoes?: Cartao[]
             <dd>{formatarCentavos(resultado.lancamento.valorCentavos)}</dd>
           </div>
           <div>
-            <dt>Descrição</dt>
+            <dt>{reserva ? "Objetivo" : "Descrição"}</dt>
             <dd>{resultado.lancamento.descricao}</dd>
           </div>
           <div>
             <dt>Data</dt>
             <dd>{formatarData(resultado.lancamento.data)}</dd>
           </div>
-          <div>
-            <dt>Pagamento</dt>
-            <dd>{resultado.lancamento.formaPagamento ?? "não informado"}</dd>
-          </div>
+          {!reserva && (
+            <div>
+              <dt>Pagamento</dt>
+              <dd>{resultado.lancamento.formaPagamento ?? "não informado"}</dd>
+            </div>
+          )}
+          {resultado.lancamento.categoria && (
+            <div>
+              <dt>Categoria</dt>
+              <dd>{resultado.lancamento.categoria}</dd>
+            </div>
+          )}
           {parcelas.length > 1 && (
             <div>
               <dt>Parcelas</dt>

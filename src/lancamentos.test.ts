@@ -33,6 +33,8 @@ function exemplo(mudancas: Partial<Lancamento> = {}): Lancamento {
     cartaoId: null,
     fatura: null,
     parcela: null,
+    categoria: "Restaurantes",
+    objetivoId: null,
     ...mudancas,
   };
 }
@@ -62,7 +64,7 @@ test("lista só o ano pedido", async () => {
 test("corrige só o lançamento indicado", async () => {
   const { id } = await salvar(banco, ANA, exemplo());
   const outro = await salvar(banco, ANA, exemplo({ descricao: "outro" }));
-  const novo = exemplo({ tipo: "ganho", valorCentavos: 9, descricao: "novo", formaPagamento: "pix" });
+  const novo = exemplo({ valorCentavos: 9, descricao: "novo", formaPagamento: "pix" });
 
   expect(await corrigir(banco, ANA, id, novo)).toEqual({ id, ...novo });
   expect(await listarDoMes(banco, ANA, "2026-12")).toEqual([outro, { id, ...novo }]);
@@ -113,12 +115,13 @@ test("soma ganhos e gastos separados", () => {
   expect(somar(lancamentos)).toEqual({
     ganhosCentavos: 300000,
     gastosCentavos: 3600,
+    reservadoCentavos: 0,
     saldoCentavos: 296400,
   });
 });
 
 test("sem lançamentos, a soma é zero", () => {
-  expect(somar([])).toEqual({ ganhosCentavos: 0, gastosCentavos: 0, saldoCentavos: 0 });
+  expect(somar([])).toEqual({ ganhosCentavos: 0, gastosCentavos: 0, reservadoCentavos: 0, saldoCentavos: 0 });
 });
 
 describe("outro usuário", () => {

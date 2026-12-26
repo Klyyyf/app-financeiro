@@ -12,6 +12,8 @@ const ITENS = [
 /** Telas sem item próprio no menu, abertas a partir de outra. */
 const DENTRO_DE: Partial<Record<Tela, Tela>> = {
   cartoes: "faturas",
+  reservas: "inicio",
+  categorias: "estatisticas",
   convites: "perfil",
   ajuda: "perfil",
 };

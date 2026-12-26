@@ -11,6 +11,8 @@ const COMPRA: Lancamento = {
   cartaoId: 1,
   fatura: "2027-01",
   parcela: null,
+  categoria: null,
+  objetivoId: null,
 };
 
 test("divide sem perder centavos, uma parcela por mês e por fatura", () => {

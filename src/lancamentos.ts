@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Banco } from "./banco.ts";
+import { type Categoria, chaveDe, classificar, lerCategoria } from "./categorias.ts";
 import type { Lancamento } from "./lerLinha.ts";
 import { somarMeses } from "./mes.ts";
 import { parcelar } from "./parcelar.ts";
@@ -9,14 +10,23 @@ export type LancamentoSalvo = Lancamento & { id: number };
 export type Totais = {
   ganhosCentavos: number;
   gastosCentavos: number;
+  /** O que foi guardado menos o que foi retirado. Fica negativo se saiu mais. */
+  reservadoCentavos: number;
+  /** O que sobrou para usar: o dinheiro guardado já está descontado. */
   saldoCentavos: number;
 };
 
 /** A parte que vai cifrada. Tipo e data ficam legíveis, para o banco filtrar. */
 type Conteudo = Omit<Lancamento, "tipo" | "data">;
 
-/** Lançamentos gravados antes dos cartões não têm estes campos. */
-const SEM_CARTAO = { cartaoId: null, fatura: null, parcela: null };
+/** Campos que faltam nos lançamentos gravados antes de eles existirem. */
+const CAMPOS_NOVOS = {
+  cartaoId: null,
+  fatura: null,
+  parcela: null,
+  categoria: null,
+  objetivoId: null,
+};
 
 type Linha = Pick<LancamentoSalvo, "id" | "tipo" | "data"> & { conteudo: string };
 
@@ -89,10 +99,95 @@ async function listarPeriodo(
      ORDER BY lancamentos.data DESC, id DESC`,
     [usuarioId, inicio, duracao],
   );
-  return linhas.map(({ conteudo, ...linha }) => ({
-    ...linha,
-    ...lerConteudo(banco, usuarioId, conteudo),
+  return linhas.map((linha) => abrir(banco, usuarioId, linha));
+}
+
+/** Lista as reservas e retiradas de todos os meses. */
+export async function listarReservas(banco: Banco, usuarioId: string): Promise<LancamentoSalvo[]> {
+  const linhas = await banco.consultar<Linha>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo
+     FROM lancamentos
+     WHERE usuario_id = $1 AND tipo IN ('reserva', 'retirada')`,
+    [usuarioId],
+  );
+  return linhas.map((linha) => abrir(banco, usuarioId, linha));
+}
+
+/** Devolve null quando o lançamento não existe. */
+export async function buscar(
+  banco: Banco,
+  usuarioId: string,
+  id: number,
+): Promise<LancamentoSalvo | null> {
+  const [linha] = await banco.consultar<Linha>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo
+     FROM lancamentos
+     WHERE id = $1 AND usuario_id = $2`,
+    [id, usuarioId],
+  );
+  return linha ? abrir(banco, usuarioId, linha) : null;
+}
+
+function abrir(banco: Banco, usuarioId: string, { conteudo, ...linha }: Linha): LancamentoSalvo {
+  const aberto = lerConteudo(banco, usuarioId, conteudo);
+  // Gastos anteriores às categorias recebem a do dicionário.
+  const categoria =
+    linha.tipo === "gasto" ? (lerCategoria(aberto.categoria) ?? classificar(aberto.descricao)) : null;
+  return { ...linha, ...aberto, categoria };
+}
+
+/**
+ * Muda a categoria de um gasto e das outras parcelas dele. Com `todos`, muda
+ * também os outros gastos com o mesmo nome. Devolve quantas compras com esse
+ * nome continuam em outra categoria, ou null quando o gasto não existe.
+ */
+export async function mudarCategoria(
+  banco: Banco,
+  usuarioId: string,
+  id: number,
+  categoria: Categoria,
+  todos = false,
+): Promise<{ descricao: string; outros: number } | null> {
+  // A descrição é cifrada, então a busca pelo nome é feita aqui.
+  const linhas = await banco.consultar<Linha & { compra: string | null }>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo, compra
+     FROM lancamentos
+     WHERE usuario_id = $1 AND tipo = 'gasto'`,
+    [usuarioId],
+  );
+  const gastos = linhas.map(({ compra, ...linha }) => ({
+    compra: compra ?? String(linha.id),
+    gasto: abrir(banco, usuarioId, linha),
   }));
+  const alvo = gastos.find((g) => g.gasto.id === id);
+  if (!alvo) return null;
+
+  const { descricao } = alvo.gasto;
+  const mesmoNome = gastos.filter(
+    (g) =>
+      g.compra !== alvo.compra &&
+      g.gasto.categoria !== categoria &&
+      chaveDe(g.gasto.descricao) === chaveDe(descricao),
+  );
+  const mudam = [
+    ...gastos.filter((g) => g.compra === alvo.compra),
+    ...(todos ? mesmoNome : []),
+  ].map((g) => g.gasto);
+
+  // O unnest transforma as duas listas numa tabela, para mudar tudo num
+  // comando só.
+  await banco.consultar(
+    `UPDATE lancamentos SET conteudo = novos.conteudo
+     FROM unnest($2::integer[], $3::text[]) AS novos (id, conteudo)
+     WHERE lancamentos.id = novos.id AND usuario_id = $1`,
+    [
+      usuarioId,
+      mudam.map((g) => g.id),
+      mudam.map((g) => cifrarConteudo(banco, usuarioId, { ...g, categoria })),
+    ],
+  );
+  // Uma compra parcelada conta uma vez só.
+  return { descricao, outros: todos ? 0 : new Set(mesmoNome.map((g) => g.compra)).size };
 }
 
 /** Corrige um lançamento, ou só uma parcela. Devolve null quando ele não existe. */
@@ -136,20 +231,26 @@ export async function excluir(banco: Banco, usuarioId: string, id: number): Prom
 
 /** Soma aqui, e não no SQL, porque o banco não consegue ler os valores. */
 export function somar(lancamentos: Lancamento[]): Totais {
-  let ganhosCentavos = 0;
-  let gastosCentavos = 0;
-  for (const { tipo, valorCentavos } of lancamentos) {
-    if (tipo === "ganho") ganhosCentavos += valorCentavos;
-    else gastosCentavos += valorCentavos;
-  }
-  return { ganhosCentavos, gastosCentavos, saldoCentavos: ganhosCentavos - gastosCentavos };
+  const somas = { gasto: 0, ganho: 0, reserva: 0, retirada: 0 };
+  for (const { tipo, valorCentavos } of lancamentos) somas[tipo] += valorCentavos;
+  const reservadoCentavos = somas.reserva - somas.retirada;
+  return {
+    ganhosCentavos: somas.ganho,
+    gastosCentavos: somas.gasto,
+    reservadoCentavos,
+    saldoCentavos: somas.ganho - somas.gasto - reservadoCentavos,
+  };
 }
 
-function cifrarConteudo(banco: Banco, usuarioId: string, lancamento: Lancamento): string {
-  const { tipo: _tipo, data: _data, ...conteudo } = lancamento;
+function cifrarConteudo(
+  banco: Banco,
+  usuarioId: string,
+  lancamento: Lancamento | LancamentoSalvo,
+): string {
+  const { id: _id, tipo: _tipo, data: _data, ...conteudo } = { id: 0, ...lancamento };
   return banco.cifra.cifrar(JSON.stringify(conteudo), usuarioId);
 }
 
 function lerConteudo(banco: Banco, usuarioId: string, conteudo: string): Conteudo {
-  return { ...SEM_CARTAO, ...JSON.parse(banco.cifra.decifrar(conteudo, usuarioId)) };
+  return { ...CAMPOS_NOVOS, ...JSON.parse(banco.cifra.decifrar(conteudo, usuarioId)) };
 }

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
+import { CATEGORIAS, type Categoria } from "../../src/categorias.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
-import { excluir, mensagemDe } from "../api.ts";
+import { ehReserva } from "../../src/lerLinha.ts";
+import type { Objetivo } from "../../src/reservas.ts";
+import { excluir, mensagemDe, mudarCategoria } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 import { Correcao } from "./Correcao.tsx";
 import { Icone } from "./Icone.tsx";
@@ -9,6 +12,8 @@ import { Icone } from "./Icone.tsx";
 type Props = {
   lancamentos: LancamentoSalvo[];
   cartoes: Cartao[];
+  /** Só onde pode haver reservas. */
+  objetivos?: Objetivo[];
   vazio?: string;
   onMudar: () => void;
 };
@@ -16,6 +21,7 @@ type Props = {
 export function Lista({
   lancamentos,
   cartoes,
+  objetivos = [],
   vazio = "Nenhum lançamento neste mês.",
   onMudar,
 }: Props) {
@@ -25,20 +31,36 @@ export function Lista({
   return (
     <ul className="lista painel">
       {lancamentos.map((lancamento) => (
-        <Item key={lancamento.id} lancamento={lancamento} cartoes={cartoes} onMudar={onMudar} />
+        <Item
+          key={lancamento.id}
+          lancamento={lancamento}
+          cartoes={cartoes}
+          objetivos={objetivos}
+          onMudar={onMudar}
+        />
       ))}
     </ul>
   );
 }
 
-type ItemProps = { lancamento: LancamentoSalvo; cartoes: Cartao[]; onMudar: () => void };
+type ItemProps = {
+  lancamento: LancamentoSalvo;
+  cartoes: Cartao[];
+  objetivos: Objetivo[];
+  onMudar: () => void;
+};
 
-function Item({ lancamento, cartoes, onMudar }: ItemProps) {
+function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
   const [corrigindo, setCorrigindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const { id, tipo, valorCentavos, descricao, data, formaPagamento, cartaoId, parcela } = lancamento;
+  const { id, tipo, valorCentavos, data, formaPagamento, cartaoId, parcela } = lancamento;
+  // O nome do objetivo pode ter mudado depois do lançamento.
+  const objetivo = objetivos.find((o) => o.id === lancamento.objetivoId);
+  const descricao = objetivo?.nome ?? lancamento.descricao;
   const valor = formatarCentavos(valorCentavos);
+  const entra = tipo === "ganho" || tipo === "retirada";
   const detalhes = [
+    ehReserva(lancamento) && tipo,
     formaPagamento,
     cartoes.find((c) => c.id === cartaoId)?.nome,
     parcela && `${parcela.numero}/${parcela.total}`,
@@ -63,6 +85,7 @@ function Item({ lancamento, cartoes, onMudar }: ItemProps) {
         <Correcao
           lancamento={lancamento}
           cartoes={cartoes}
+          objetivos={objetivos}
           onCancelar={() => setCorrigindo(false)}
           onSalvar={() => {
             setCorrigindo(false);
@@ -81,8 +104,10 @@ function Item({ lancamento, cartoes, onMudar }: ItemProps) {
           {descricao}{" "}
           {detalhes.length > 0 && <small>{detalhes.join(" · ")}</small>}
         </span>
-        <span className={tipo === "ganho" ? "valor ganho" : "valor gasto"}>
-          {tipo === "ganho" ? "+" : "−"} {valor}
+        {tipo === "gasto" && <EtiquetaCategoria gasto={lancamento} onMudar={onMudar} onErro={setErro} />}
+        {/* Reservas não têm cor: não são ganho nem gasto. */}
+        <span className={`valor ${ehReserva(lancamento) ? "" : tipo}`}>
+          {entra ? "+" : "−"} {valor}
         </span>
         <span className="acoes">
           <button
@@ -111,5 +136,47 @@ function Item({ lancamento, cartoes, onMudar }: ItemProps) {
         </p>
       )}
     </li>
+  );
+}
+
+type CategoriaProps = {
+  gasto: LancamentoSalvo;
+  onMudar: () => void;
+  onErro: (erro: string | null) => void;
+};
+
+/** A etiqueta da categoria. Por cima dela há um select invisível, que abre a lista. */
+function EtiquetaCategoria({ gasto, onMudar, onErro }: CategoriaProps) {
+  const { id, descricao } = gasto;
+  const atual = gasto.categoria ?? "Outros";
+
+  async function trocar(categoria: Categoria) {
+    try {
+      const { outros } = await mudarCategoria(id, categoria);
+      const pergunta =
+        outros === 1
+          ? `Há outro "${descricao}" em outra categoria. Mudar também para ${categoria}?`
+          : `Há outros ${outros} "${descricao}" em outra categoria. Mudar todos para ${categoria}?`;
+      if (outros > 0 && window.confirm(pergunta)) await mudarCategoria(id, categoria, true);
+      onErro(null);
+    } catch (e) {
+      onErro(mensagemDe(e));
+    }
+    onMudar();
+  }
+
+  return (
+    <span className="categoria">
+      <span aria-hidden="true">{atual}</span>
+      <select
+        aria-label={`Categoria de ${descricao}`}
+        value={atual}
+        onChange={(e) => trocar(e.target.value as Categoria)}
+      >
+        {CATEGORIAS.map((c) => (
+          <option key={c}>{c}</option>
+        ))}
+      </select>
+    </span>
   );
 }

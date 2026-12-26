@@ -1,10 +1,13 @@
 import type { Cartao } from "./cartoes.ts";
+import { type Categoria, classificar, type Escolha } from "./categorias.ts";
 import { faturaDaCompra } from "./faturas.ts";
+import { normalizar } from "./texto.ts";
 
 export type FormaPagamento = "crédito" | "débito" | "pix" | "dinheiro" | "boleto" | "vale";
 
 export type Lancamento = {
-  tipo: "gasto" | "ganho";
+  /** Reserva é dinheiro guardado; retirada é o que sai da reserva. */
+  tipo: "gasto" | "ganho" | "reserva" | "retirada";
   valorCentavos: number;
   descricao: string;
   /** Formato AAAA-MM-DD, que ordena corretamente como texto. */
@@ -15,7 +18,14 @@ export type Lancamento = {
   /** Mês (AAAA-MM) em que a fatura vira. Null quando não há cartão. */
   fatura: string | null;
   parcela: { numero: number; total: number } | null;
+  /** Só em gastos. O app escolhe pela descrição, e a pessoa pode trocar. */
+  categoria: Categoria | null;
+  /** Para que é o dinheiro guardado. Só em reservas e retiradas. */
+  objetivoId: number | null;
 };
+
+/** Limite dos nomes de cartões e objetivos. */
+export const NOME_MAXIMO = 30;
 
 export type Resultado =
   | { ok: true; lancamento: Lancamento; parcelas: number }
@@ -33,6 +43,9 @@ const FORMAS = new Map<string, FormaPagamento>([
 
 export const FORMAS_PAGAMENTO: readonly FormaPagamento[] = [...FORMAS.values()];
 
+/** Palavras entre "reserva" e o nome, como em "reserva para viagem". */
+const LIGACOES = new Set(["de", "da", "do", "para", "pra", "pro", "na", "no"]);
+
 const DIAS_ATRAS = new Map([
   ["hoje", 0],
   ["ontem", 1],
@@ -43,8 +56,14 @@ const DIAS_ATRAS = new Map([
  * Transforma uma linha como "35 ifood ontem crédito" em um lançamento.
  * `hoje` (AAAA-MM-DD) vem de fora para que os testes não dependam do relógio.
  * O valor é o total da compra; quem divide em parcelas é parcelar().
+ * `escolhas` são as categorias que a pessoa já corrigiu.
  */
-export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): Resultado {
+export function lerLinha(
+  linha: string,
+  hoje: string,
+  cartoes: Cartao[] = [],
+  escolhas: Escolha[] = [],
+): Resultado {
   const partes = linha.trim().match(/^([+-]?)\s*(?:R\$)?\s*(\S+)\s*(.*)$/i);
   const valorCentavos = lerValor(partes?.[2] ?? "");
   if (valorCentavos === null) {
@@ -62,8 +81,12 @@ export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): R
     return { ok: false, erro: `A data ${palavraData} não existe.` };
   }
 
+  const movimento = normalizar(palavras[0] ?? "");
+  if (movimento === "reserva" || movimento === "retirada") {
+    return lerReserva(movimento, valorCentavos, palavras.slice(1), data);
+  }
+
   const tipo = partes?.[1] === "+" ? "ganho" : "gasto";
-  const ehForma = (palavra: string) => FORMAS.has(normalizar(palavra));
   const formaPagamento = FORMAS.get(normalizar(palavras.findLast(ehForma) ?? "")) ?? null;
 
   // Fora do crédito, "2x" faz parte da descrição: "30 pizza 2x pix".
@@ -97,9 +120,57 @@ export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): R
       cartaoId: cartao?.id ?? null,
       fatura: cartao ? faturaDaCompra(data, cartao) : null,
       parcela: null,
+      categoria: tipo === "gasto" ? classificar(descricao, escolhas) : null,
+      objetivoId: null,
     },
     parcelas,
   };
+}
+
+/**
+ * Lê o que vem depois de "reserva" ou "retirada", que é o nome do objetivo.
+ * Quem procura ou cria o objetivo é ligarAoObjetivo().
+ */
+function lerReserva(
+  tipo: "reserva" | "retirada",
+  valorCentavos: number,
+  palavras: string[],
+  data: string,
+): Resultado {
+  // A forma de pagamento não importa aqui, mas não pode virar parte do nome.
+  if (palavras.length > 1) retirarUltima(palavras, ehForma);
+  if (palavras.length > 1 && LIGACOES.has(normalizar(palavras[0]!))) palavras.shift();
+  const nome = palavras.join(" ");
+  if (nome === "") {
+    return { ok: false, erro: `Diga o objetivo. Exemplo: 200 ${tipo} viagem` };
+  }
+  if (nome.length > NOME_MAXIMO) {
+    return { ok: false, erro: `O nome do objetivo pode ter até ${NOME_MAXIMO} letras.` };
+  }
+  return {
+    ok: true,
+    lancamento: {
+      tipo,
+      valorCentavos,
+      descricao: nome,
+      data,
+      formaPagamento: null,
+      cartaoId: null,
+      fatura: null,
+      parcela: null,
+      categoria: null,
+      objetivoId: null,
+    },
+    parcelas: 1,
+  };
+}
+
+function ehForma(palavra: string): boolean {
+  return FORMAS.has(normalizar(palavra));
+}
+
+export function ehReserva({ tipo }: Pick<Lancamento, "tipo">): boolean {
+  return tipo === "reserva" || tipo === "retirada";
 }
 
 /** Lê "35", "35,9", "35.90" ou "1.234,56" sem passar por número decimal. */
@@ -202,11 +273,11 @@ function retirarCartao(palavras: string[], posicao: number, cartoes: Cartao[]): 
   return undefined;
 }
 
-/** Diz se um nome de cartão tem palavras que a linha usa para outra coisa. */
+/** Diz se um nome de cartão ou objetivo tem palavras que a linha usa para outra coisa. */
 export function nomeConfunde(nome: string): boolean {
   return nome
     .split(" ")
-    .some((p) => FORMAS.has(normalizar(p)) || pareceData(p) || pareceParcela(p));
+    .some((p) => ehForma(p) || pareceData(p) || pareceParcela(p));
 }
 
 /** Remove da lista a última palavra que atende à condição e a devolve. */
@@ -216,8 +287,4 @@ function retirarUltima(
 ): string | undefined {
   const indice = palavras.findLastIndex(condicao);
   return indice === -1 ? undefined : palavras.splice(indice, 1)[0];
-}
-
-export function normalizar(texto: string): string {
-  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }

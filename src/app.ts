@@ -3,22 +3,28 @@ import express, { type ErrorRequestHandler, type Express, type Response } from "
 import type { Banco } from "./banco.ts";
 import { listarCartoes } from "./cartoes.ts";
 import {
+  buscar,
   corrigir,
   excluir,
   listarDaFatura,
   listarDoAno,
   listarDoMes,
+  mudarCategoria,
   salvar,
   somar,
 } from "./lancamentos.ts";
+import { classificar, lerCategoria } from "./categorias.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
-import { lerLinha } from "./lerLinha.ts";
+import { ehReserva, lerLinha } from "./lerLinha.ts";
 import { podeEntrar } from "./convidados.ts";
 import { lerId } from "./lerId.ts";
 import type { Login } from "./login.ts";
+import { ligarAoObjetivo, listarObjetivos, objetivoSemSaldo } from "./reservas.ts";
+import { guardarRegra, listarRegras } from "./regras.ts";
 import { resumirAno } from "./resumo.ts";
 import { rotasCartoes } from "./rotasCartoes.ts";
 import { rotasConvidados } from "./rotasConvidados.ts";
+import { rotasReservas } from "./rotasReservas.ts";
 import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
@@ -80,6 +86,7 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
   );
 
   app.use("/api/cartoes", rotasCartoes(banco));
+  app.use("/api/reservas", rotasReservas(banco));
 
   app.get("/api/faturas/:cartao/:fatura", async (req, res) => {
     const { fatura } = req.params;
@@ -106,12 +113,25 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
       res.status(400).json({ erro: "Fuso horário desconhecido." });
       return;
     }
-    const resultado = lerLinha(linha, hoje, await listarCartoes(banco, usuarioDe(res)));
+    const [cartoes, { escolhas }] = await Promise.all([
+      listarCartoes(banco, usuarioDe(res)),
+      listarRegras(banco, usuarioDe(res)),
+    ]);
+    const resultado = lerLinha(linha, hoje, cartoes, escolhas);
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    const { lancamento, parcelas } = resultado;
+    const { parcelas } = resultado;
+    let { lancamento } = resultado;
+    if (ehReserva(lancamento)) {
+      const ligacao = await ligarAoObjetivo(banco, usuarioDe(res), lancamento);
+      if (!ligacao.ok) {
+        res.status(400).json({ erro: ligacao.erro });
+        return;
+      }
+      lancamento = ligacao.lancamento;
+    }
     res.status(201).json(await salvar(banco, usuarioDe(res), lancamento, parcelas));
   });
 
@@ -131,28 +151,107 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
       res.status(400).json({ erro: "O ano precisa estar no formato AAAA." });
       return;
     }
-    res.json(resumirAno(ano, await listarDoAno(banco, usuarioDe(res), ano)));
+    const [lancamentos, { essenciais }] = await Promise.all([
+      listarDoAno(banco, usuarioDe(res), ano),
+      listarRegras(banco, usuarioDe(res)),
+    ]);
+    res.json(resumirAno(ano, lancamentos, essenciais));
   });
 
   app.put("/api/lancamentos/:id", async (req, res) => {
     const id = lerId(req.params.id);
-    const resultado = validarLancamento(req.body, await listarCartoes(banco, usuarioDe(res)));
+    const usuarioId = usuarioDe(res);
+    const atual = id === null ? null : await buscar(banco, usuarioId, id);
+    if (atual === null) {
+      res.status(404).json(NAO_ENCONTRADO);
+      return;
+    }
+    const objetivos = await listarObjetivos(banco, usuarioId);
+    const resultado = validarLancamento(req.body, await listarCartoes(banco, usuarioId), objetivos);
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    const corrigido =
-      id === null ? null : await corrigir(banco, usuarioDe(res), id, resultado.lancamento);
+    const { lancamento } = resultado;
+    if (ehReserva(atual) !== ehReserva(lancamento)) {
+      res.status(400).json({ erro: "Para trocar um gasto por uma reserva, exclua e lance de novo." });
+      return;
+    }
+    const semSaldo = objetivoSemSaldo(objetivos, atual, lancamento);
+    if (semSaldo) {
+      res.status(400).json({ erro: `Não há tanto guardado em ${semSaldo.nome}.` });
+      return;
+    }
+    const { categoria } = lancamento;
+    const escolheu = categoria !== null && categoria !== atual.categoria;
+    // Quem arruma "ifod" para "ifood" espera que a categoria acompanhe.
+    const semPalpite = categoria === "Outros" && lancamento.descricao !== atual.descricao;
+    if (lancamento.tipo === "gasto" && !escolheu && (categoria === null || semPalpite)) {
+      const { escolhas } = await listarRegras(banco, usuarioId);
+      lancamento.categoria = classificar(lancamento.descricao, escolhas);
+    }
+    const corrigido = await corrigir(banco, usuarioId, atual.id, lancamento);
     if (corrigido === null) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
+    // A categoria é da compra, então vale para todas as parcelas.
+    if (corrigido.parcela && corrigido.categoria !== null) {
+      await mudarCategoria(banco, usuarioId, corrigido.id, corrigido.categoria);
+    }
+    if (escolheu) await guardarRegra(banco, usuarioId, { texto: corrigido.descricao, categoria });
     res.json(corrigido);
+  });
+
+  // Troca a categoria e aprende com isso: os próximos com o mesmo nome já entram
+  // nela. Os antigos só mudam com "todos", depois de a tela perguntar.
+  app.put("/api/lancamentos/:id/categoria", async (req, res) => {
+    const usuarioId = usuarioDe(res);
+    const id = lerId(req.params.id);
+    const categoria = lerCategoria(req.body?.categoria);
+    if (categoria === null) {
+      res.status(400).json({ erro: "Categoria desconhecida." });
+      return;
+    }
+    const todos = req.body.todos === true;
+    const mudanca =
+      id === null ? null : await mudarCategoria(banco, usuarioId, id, categoria, todos);
+    if (mudanca === null) {
+      res.status(404).json(NAO_ENCONTRADO);
+      return;
+    }
+    await guardarRegra(banco, usuarioId, { texto: mudanca.descricao, categoria });
+    res.json({ outros: mudanca.outros });
+  });
+
+  app.get("/api/categorias", async (_req, res) => {
+    res.json((await listarRegras(banco, usuarioDe(res))).essenciais);
+  });
+
+  app.put("/api/categorias", async (req, res) => {
+    const categoria = lerCategoria(req.body?.categoria);
+    const essencial: unknown = req.body?.essencial;
+    if (categoria === null || (essencial !== null && typeof essencial !== "boolean")) {
+      res.status(400).json({ erro: "Diga a categoria e se ela é essencial." });
+      return;
+    }
+    await guardarRegra(banco, usuarioDe(res), { categoria, essencial });
+    res.status(204).end();
   });
 
   app.delete("/api/lancamentos/:id", async (req, res) => {
     const id = lerId(req.params.id);
-    if (id === null || !(await excluir(banco, usuarioDe(res), id))) {
+    const usuarioId = usuarioDe(res);
+    const atual = id === null ? null : await buscar(banco, usuarioId, id);
+    if (atual && ehReserva(atual)) {
+      const semSaldo = objetivoSemSaldo(await listarObjetivos(banco, usuarioId), atual, null);
+      if (semSaldo) {
+        const erro = `Parte desse valor já foi retirada de ${semSaldo.nome}. Exclua a retirada antes.`;
+        res.status(400).json({ erro });
+        return;
+      }
+    }
+    if (atual === null || !(await excluir(banco, usuarioId, atual.id))) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
