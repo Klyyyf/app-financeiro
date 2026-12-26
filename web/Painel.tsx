@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { dataDeHoje } from "../src/dataDeHoje.ts";
-import { type DadosDoMes, listarMes, mensagemDe } from "./api.ts";
+import { buscarEu, type DadosDoMes, listarMes, mensagemDe } from "./api.ts";
 import { Conta } from "./componentes/Conta.tsx";
+import { Convites } from "./componentes/Convites.tsx";
 import { Lista } from "./componentes/Lista.tsx";
 import { NovaLinha } from "./componentes/NovaLinha.tsx";
 import { Rodape } from "./componentes/Rodape.tsx";
@@ -13,10 +14,18 @@ export function Painel({ nome }: { nome: string }) {
   const [mes, setMes] = useState(() => dataDeHoje().slice(0, 7));
   const [dados, setDados] = useState<DadosDoMes | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [ajuda, setAjuda] = useState(false);
+  const [tela, setTela] = useState<"inicio" | "ajuda" | "convites">("inicio");
+  const [ehDono, setEhDono] = useState(false);
   // Só serve para o efeito abaixo rodar de novo depois de uma mudança.
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao((v) => v + 1);
+
+  useEffect(() => {
+    // Se falhar, só não aparece o botão de convites.
+    buscarEu()
+      .then(({ dono }) => setEhDono(dono))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Se o mês mudar antes da resposta chegar, a resposta antiga é ignorada.
@@ -35,17 +44,29 @@ export function Painel({ nome }: { nome: string }) {
     };
   }, [mes, versao]);
 
-  if (ajuda) {
+  if (tela === "convites") {
     return (
       <main>
-        <Tutorial textoFinal="Fechar" onTerminar={() => setAjuda(false)} />
+        <Convites onVoltar={() => setTela("inicio")} />
+      </main>
+    );
+  }
+
+  if (tela === "ajuda") {
+    return (
+      <main>
+        <Tutorial textoFinal="Fechar" onTerminar={() => setTela("inicio")} />
       </main>
     );
   }
 
   return (
     <main>
-      <Conta nome={nome} onAjuda={() => setAjuda(true)} />
+      <Conta
+        nome={nome}
+        onAjuda={() => setTela("ajuda")}
+        onConvites={ehDono ? () => setTela("convites") : undefined}
+      />
       <NovaLinha
         onSalvar={(salvo) => {
           // Mostra o mês do lançamento, que pode não ser o que está aberto.

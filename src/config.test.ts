@@ -7,6 +7,7 @@ const RAIZ = join(import.meta.dirname, "..");
 const CHAVES = {
   BETTER_AUTH_SECRET: "segredo",
   CHAVE_DADOS: "chave",
+  EMAIL_DONO: "dono@x.com",
   GOOGLE_CLIENT_ID: "id",
   GOOGLE_CLIENT_SECRET: "segredo-google",
 };
@@ -29,14 +30,8 @@ test("usa o endereço que a Vercel informa", () => {
   expect(lerConfig(env).url).toBe("https://exemplo.vercel.app");
 });
 
-test("lê os convidados sem ligar para espaços e maiúsculas", () => {
-  expect(lerConfig({ ...CHAVES, EMAILS_PERMITIDOS: " Ana@x.com, bia@x.com ,," }).convidados).toEqual(
-    new Set(["ana@x.com", "bia@x.com"]),
-  );
-});
-
-test("sem a lista, ninguém é convidado", () => {
-  expect(lerConfig(CHAVES).convidados.size).toBe(0);
+test("lê o e-mail do dono sem ligar para espaços e maiúsculas", () => {
+  expect(lerConfig({ ...CHAVES, EMAIL_DONO: " Ana@x.com " }).dono).toBe("ana@x.com");
 });
 
 test("BANCO troca a pasta, a partir da raiz do projeto", () => {
@@ -50,5 +45,5 @@ test("DATABASE_URL aponta para um servidor", () => {
 });
 
 test.each(Object.keys(CHAVES))("avisa quando falta %s", (chave) => {
-  expect(() => lerConfig({ ...CHAVES, [chave]: undefined })).toThrow(".env.exemplo");
+  expect(() => lerConfig({ ...CHAVES, [chave]: undefined })).toThrow(`ambiente: ${chave}.`);
 });

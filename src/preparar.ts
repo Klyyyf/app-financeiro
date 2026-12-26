@@ -6,10 +6,7 @@ import { criarLogin } from "./login.ts";
 
 /** Junta banco, login e rotas. Usado no PC e na Vercel. */
 export function prepararApp(banco: Banco, config: Config): Express {
-  if (config.convidados.size === 0) {
-    console.warn("EMAILS_PERMITIDOS está vazio: ninguém consegue entrar.");
-  }
-  const { url, convidados } = config;
+  const { url, dono } = config;
   const login = criarLogin({ banco, ...config });
-  return criarApp({ banco, login, url, convidados, agora: () => new Date() });
+  return criarApp({ banco, login, url, dono, agora: () => new Date() });
 }

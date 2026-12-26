@@ -14,17 +14,30 @@ export type Config = {
   /** Cifra os lançamentos no banco. Se for perdida, eles não abrem mais. */
   chaveDados: string;
   google: { id: string; segredo: string };
-  /** E-mails que podem entrar. Vazio, ninguém entra. */
-  convidados: ReadonlySet<string>;
+  /** E-mail de quem administra os convites, em minúsculas. */
+  dono: string;
 };
+
+const OBRIGATORIAS = [
+  "BETTER_AUTH_SECRET",
+  "CHAVE_DADOS",
+  "EMAIL_DONO",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+];
 
 /** Sem variáveis de ambiente, vale o uso diário. O dev.env muda para testes. */
 export function lerConfig(env: NodeJS.ProcessEnv): Config {
-  const { BETTER_AUTH_SECRET, CHAVE_DADOS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = env;
-  if (!BETTER_AUTH_SECRET || !CHAVE_DADOS || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-    throw new Error(
-      "Configure BETTER_AUTH_SECRET, CHAVE_DADOS, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET no arquivo .env. Veja o .env.exemplo.",
-    );
+  const { BETTER_AUTH_SECRET, CHAVE_DADOS, EMAIL_DONO, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = env;
+  if (
+    !BETTER_AUTH_SECRET ||
+    !CHAVE_DADOS ||
+    !EMAIL_DONO ||
+    !GOOGLE_CLIENT_ID ||
+    !GOOGLE_CLIENT_SECRET
+  ) {
+    const faltam = OBRIGATORIAS.filter((nome) => !env[nome]).join(", ");
+    throw new Error(`Faltam variáveis de ambiente: ${faltam}. Veja o .env.exemplo.`);
   }
   const porta = Number(env.PORTA ?? 3210);
   // Preenchido pela própria Vercel, sem o https://.
@@ -41,11 +54,6 @@ export function lerConfig(env: NodeJS.ProcessEnv): Config {
     segredo: BETTER_AUTH_SECRET,
     chaveDados: CHAVE_DADOS,
     google: { id: GOOGLE_CLIENT_ID, segredo: GOOGLE_CLIENT_SECRET },
-    convidados: new Set(
-      (env.EMAILS_PERMITIDOS ?? "")
-        .split(",")
-        .map((email) => email.trim().toLowerCase())
-        .filter(Boolean),
-    ),
+    dono: EMAIL_DONO.trim().toLowerCase(),
   };
 }

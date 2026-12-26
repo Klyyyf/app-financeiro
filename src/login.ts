@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import type { Banco } from "./banco.ts";
+import { podeEntrar } from "./convidados.ts";
 
 type Opcoes = {
   banco: Banco;
@@ -9,7 +10,8 @@ type Opcoes = {
   /** Assina os cookies, para ninguém conseguir forjar uma sessão. */
   segredo: string;
   google: { id: string; segredo: string };
-  convidados: ReadonlySet<string>;
+  /** E-mail de quem administra o app e sempre pode entrar. */
+  dono: string;
   /** Só para testes, que não conseguem passar pela tela do Google. */
   permitirSenha?: boolean;
 };
@@ -17,7 +19,7 @@ type Opcoes = {
 export type Login = ReturnType<typeof criarLogin>;
 
 export function criarLogin(opcoes: Opcoes) {
-  const { banco, url, segredo, google, convidados, permitirSenha = false } = opcoes;
+  const { banco, url, segredo, google, dono, permitirSenha = false } = opcoes;
 
   return betterAuth({
     database: banco.pool,
@@ -44,7 +46,7 @@ export function criarLogin(opcoes: Opcoes) {
         create: {
           // Quem não foi convidado nem chega a ser gravado no banco.
           before: async (usuario) => {
-            if (!foiConvidado(convidados, usuario.email)) {
+            if (!(await podeEntrar(banco, dono, usuario.email))) {
               throw new APIError("FORBIDDEN", { code: "SEM_CONVITE", message: "SEM_CONVITE" });
             }
           },
@@ -58,8 +60,4 @@ export function criarLogin(opcoes: Opcoes) {
     rateLimit: { enabled: url.startsWith("https:"), storage: "database" },
     emailAndPassword: { enabled: permitirSenha },
   });
-}
-
-export function foiConvidado(convidados: ReadonlySet<string>, email: string): boolean {
-  return convidados.has(email.toLowerCase());
 }
