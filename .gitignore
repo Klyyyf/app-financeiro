@@ -13,3 +13,6 @@ dados/
 *.sqlite*
 *.ofx
 *.csv
+
+# Instruções do Claude: ficam só no PC
+CLAUDE.md
