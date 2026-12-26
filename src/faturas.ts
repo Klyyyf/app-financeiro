@@ -1,31 +1,27 @@
 import type { Cartao } from "./cartoes.ts";
 import { diaDoMes, mesesEntre, somarMeses } from "./mes.ts";
 
-// Uma fatura é identificada pelo mês em que fecha, no formato AAAA-MM.
+// Uma fatura é identificada pelo mês em que vira, no formato AAAA-MM. O dia da
+// virada é o primeiro da fatura seguinte. Ele é usado no lugar do fechamento
+// porque não depende de o mês acabar em 28, 30 ou 31.
 
 /** Diz em qual fatura entra uma compra feita na data. */
-export function faturaDaCompra(
-  data: string,
-  { diaFechamento, fechamentoNaProxima }: Pick<Cartao, "diaFechamento" | "fechamentoNaProxima">,
-): string {
+export function faturaDaCompra(data: string, cartao: Pick<Cartao, "diaVirada">): string {
   const mes = data.slice(0, 7);
-  const fechamento = diaDoMes(mes, diaFechamento);
-  // No próprio dia do fechamento, cada banco faz de um jeito.
-  const entraNesta = data < fechamento || (data === fechamento && !fechamentoNaProxima);
-  return entraNesta ? mes : somarMeses(mes, 1);
+  return data < dataDaVirada(mes, cartao) ? mes : somarMeses(mes, 1);
 }
 
-export function dataDoFechamento(fatura: string, cartao: Pick<Cartao, "diaFechamento">): string {
-  return diaDoMes(fatura, cartao.diaFechamento);
+export function dataDaVirada(fatura: string, { diaVirada }: Pick<Cartao, "diaVirada">): string {
+  return diaDoMes(fatura, diaVirada);
 }
 
-/** O primeiro dia de vencimento depois do fechamento. Null se não foi cadastrado. */
+/** O primeiro dia de vencimento a partir da virada. Null se não foi cadastrado. */
 export function dataDoVencimento(
   fatura: string,
-  { diaFechamento, diaVencimento }: Pick<Cartao, "diaFechamento" | "diaVencimento">,
+  { diaVirada, diaVencimento }: Pick<Cartao, "diaVirada" | "diaVencimento">,
 ): string | null {
   if (diaVencimento === null) return null;
-  return diaDoMes(diaVencimento > diaFechamento ? fatura : somarMeses(fatura, 1), diaVencimento);
+  return diaDoMes(diaVencimento >= diaVirada ? fatura : somarMeses(fatura, 1), diaVencimento);
 }
 
 /** Faturas que uma compra pode ter: a do cálculo e as vizinhas, para corrigir. */

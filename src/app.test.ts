@@ -490,9 +490,8 @@ describe("resumo do ano", () => {
 describe("cartões e faturas", () => {
   const NUBANK = {
     nome: "Nubank",
-    diaFechamento: 5,
+    diaVirada: 5,
     diaVencimento: 12,
-    fechamentoNaProxima: true,
   };
   const cartoes = (metodo: string, caminho = "", corpo?: unknown, cookie = cookieDaAna) =>
     chamar(metodo, caminho, corpo, cookie, "cartoes");
@@ -513,7 +512,7 @@ describe("cartões e faturas", () => {
       { id: 2, principal: false, ...NUBANK, nome: "Itaú", diaVencimento: null },
     ]);
 
-    const mudado = { ...NUBANK, nome: "Itaú", diaFechamento: 20 };
+    const mudado = { ...NUBANK, nome: "Itaú", diaVirada: 20 };
     expect((await cartoes("PUT", "/2", { ...mudado, principal: true })).status).toBe(200);
     expect((await cartoes("GET")).corpo).toEqual([
       { id: 1, principal: false, ...NUBANK },
@@ -531,10 +530,9 @@ describe("cartões e faturas", () => {
     ["nome com forma de pagamento", { nome: "Vale alimentação" }],
     ["nome com parcelas", { nome: "loja 10x" }],
     ["nome repetido", { nome: "NUBANK" }],
-    ["fechamento", { diaFechamento: 32 }],
-    ["fechamento quebrado", { diaFechamento: 1.5 }],
+    ["virada", { diaVirada: 32 }],
+    ["virada quebrada", { diaVirada: 1.5 }],
     ["vencimento", { diaVencimento: 0 }],
-    ["regra do fechamento", { fechamentoNaProxima: "sim" }],
   ])("recusa %s inválido", async (_nome, mudanca) => {
     await cartoes("POST", "", NUBANK);
     expect((await cartoes("POST", "", { ...NUBANK, nome: "outro", ...mudanca })).status).toBe(400);
@@ -543,7 +541,7 @@ describe("cartões e faturas", () => {
 
   test("a compra vai para a fatura certa do cartão citado", async () => {
     await cartoes("POST", "", NUBANK);
-    await cartoes("POST", "", { ...NUBANK, nome: "Itaú", diaFechamento: 28 });
+    await cartoes("POST", "", { ...NUBANK, nome: "Itaú", diaVirada: 28 });
     await lancar("10 antes 4/12 crédito nubank");
     await lancar("20 depois 5/12 crédito nubank");
     await lancar("+5 estorno 6/12 crédito nubank");
@@ -595,7 +593,7 @@ describe("cartões e faturas", () => {
   test("mudar o cartão não mexe nas compras já feitas", async () => {
     await cartoes("POST", "", NUBANK);
     await lancar("10 café 10/12 crédito");
-    await cartoes("PUT", "/1", { ...NUBANK, diaFechamento: 20 });
+    await cartoes("PUT", "/1", { ...NUBANK, diaVirada: 20 });
     expect(descricoes(await fatura(1, "2027-01"))).toEqual(["café"]);
   });
 
@@ -652,6 +650,6 @@ describe("cartões e faturas", () => {
       await banco.consultar("SELECT * FROM cartoes"),
       await banco.consultar("SELECT * FROM lancamentos"),
     ]);
-    expect(linhas).not.toMatch(/nubank|fechamento|2027-01"|tênis/i);
+    expect(linhas).not.toMatch(/nubank|virada|2027-01"|tênis/i);
   });
 });

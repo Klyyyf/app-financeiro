@@ -1,6 +1,6 @@
 import type { Cartao } from "../../src/cartoes.ts";
 import { dataDeHoje } from "../../src/dataDeHoje.ts";
-import { dataDoFechamento, dataDoVencimento, faturaDaCompra } from "../../src/faturas.ts";
+import { dataDaVirada, dataDoVencimento, faturaDaCompra } from "../../src/faturas.ts";
 import { mesesEntre, somarMeses } from "../../src/mes.ts";
 import { buscarFatura } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
@@ -26,7 +26,7 @@ export function Faturas({ cartoes, periodo = "" }: Props) {
         <div className="painel">
           <p>
             Cadastre seus cartões para ver em qual fatura fica cada compra no crédito. Só precisa
-            de um nome e do dia do fechamento.
+            de um nome e do dia em que a fatura vira.
           </p>
           <a className="botao principal" href={endereco("cartoes")}>
             Cadastrar cartão
@@ -74,7 +74,7 @@ function Fatura({ cartao, fatura, aberta, cartoes }: FaturaProps) {
   return (
     <>
       <SeletorPeriodo
-        titulo={`${distancia < 0 ? "Fechou" : "Fecha"} em ${formatarData(dataDoFechamento(fatura, cartao))}`}
+        titulo={`${distancia < 0 ? "Virou" : "Vira"} em ${formatarData(dataDaVirada(fatura, cartao))}`}
         unidade="fatura"
         onAnterior={() => ir(-1)}
         onProximo={() => ir(1)}

@@ -123,9 +123,8 @@ describe("cartões e parcelas", () => {
     id,
     nome,
     principal,
-    diaFechamento: 5,
+    diaVirada: 5,
     diaVencimento: null,
-    fechamentoNaProxima: true,
   });
   const CARTOES = [cartao(1, "Nubank", true), cartao(2, "Itaú"), cartao(3, "Nubank PJ")];
 
@@ -153,7 +152,7 @@ describe("cartões e parcelas", () => {
     expect(lerCompra(linha)).toEqual([descricao, id, 1]);
   });
 
-  test("a fatura segue o dia de fechamento do cartão", () => {
+  test("a fatura segue o dia em que o cartão vira", () => {
     const fatura = (data: string) => {
       const resultado = lerLinha(`10 café crédito ${data}`, HOJE, CARTOES);
       return resultado.ok && resultado.lancamento.fatura;

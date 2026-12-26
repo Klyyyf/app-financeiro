@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
 import { dataDeHoje } from "../../src/dataDeHoje.ts";
-import { dataDoFechamento } from "../../src/faturas.ts";
+import { dataDaVirada } from "../../src/faturas.ts";
 import { lerLinha } from "../../src/lerLinha.ts";
 import { parcelar } from "../../src/parcelar.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
@@ -10,9 +10,8 @@ import { formatarCentavos, formatarData } from "../formato.ts";
 const CARTAO_DE_EXEMPLO: Cartao = {
   id: 1,
   nome: "nubank",
-  diaFechamento: 5,
+  diaVirada: 5,
   diaVencimento: 12,
-  fechamentoNaProxima: true,
   principal: true,
 };
 
@@ -31,7 +30,7 @@ const PASSOS = [
   {
     titulo: "Parcelas e cartões",
     texto:
-      "Escreva o valor total e o número de parcelas, como 10x. Sem isso, vale 1x. Em Faturas, cadastre seus cartões e escreva o nome depois de crédito. Neste exemplo, o nubank fecha no dia 5.",
+      "Escreva o valor total e o número de parcelas, como 10x. Sem isso, vale 1x. Em Faturas, cadastre seus cartões e escreva o nome depois de crédito. Neste exemplo, a fatura do nubank vira no dia 5.",
     exemplo: "1200 notebook 10x crédito nubank",
     cartoes: [CARTAO_DE_EXEMPLO],
   },
@@ -145,8 +144,8 @@ function Experimento({ exemplo, cartoes }: { exemplo: string; cartoes?: Cartao[]
             <div>
               <dt>Fatura</dt>
               <dd>
-                {cartao.nome}, fecha em{" "}
-                {formatarData(dataDoFechamento(resultado.lancamento.fatura, cartao))}
+                {cartao.nome}, vira em{" "}
+                {formatarData(dataDaVirada(resultado.lancamento.fatura, cartao))}
               </dd>
             </div>
           )}

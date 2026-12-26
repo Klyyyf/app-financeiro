@@ -12,7 +12,7 @@ export type Lancamento = {
   formaPagamento: FormaPagamento | null;
   /** Só em compras no crédito, quando a pessoa cadastrou o cartão. */
   cartaoId: number | null;
-  /** Mês (AAAA-MM) em que fecha a fatura. Null quando não há cartão. */
+  /** Mês (AAAA-MM) em que a fatura vira. Null quando não há cartão. */
   fatura: string | null;
   parcela: { numero: number; total: number } | null;
 };

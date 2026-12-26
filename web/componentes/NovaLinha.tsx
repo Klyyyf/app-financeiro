@@ -1,6 +1,6 @@
 import { type SyntheticEvent, useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
-import { dataDoFechamento } from "../../src/faturas.ts";
+import { dataDaVirada } from "../../src/faturas.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { criar, mensagemDe } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
@@ -71,7 +71,7 @@ function resumo(l: LancamentoSalvo, cartoes: Cartao[]): string {
   if (l.formaPagamento) partes.push(l.formaPagamento);
   const cartao = cartoes.find((c) => c.id === l.cartaoId);
   if (cartao && l.fatura) {
-    partes.push(cartao.nome, `fatura que fecha em ${formatarData(dataDoFechamento(l.fatura, cartao))}`);
+    partes.push(cartao.nome, `fatura que vira em ${formatarData(dataDaVirada(l.fatura, cartao))}`);
   }
   return `${l.tipo === "ganho" ? "Ganho" : "Gasto"} salvo: ${partes.join(", ")}`;
 }

@@ -52,7 +52,7 @@ export function Cartoes({ cartoes, onMudar }: Props) {
                     {cartao.nome} {cartao.principal && cartoes.length > 1 && <small>principal</small>}
                     <br />
                     <small className="dias">
-                      Fecha dia {cartao.diaFechamento}
+                      Vira dia {cartao.diaVirada}
                       {cartao.diaVencimento !== null && `, vence dia ${cartao.diaVencimento}`}
                     </small>
                   </span>
@@ -114,9 +114,8 @@ type FormularioProps = {
 
 function Formulario({ cartao, outros, onSalvar, onCancelar }: FormularioProps) {
   const [nome, setNome] = useState(cartao?.nome ?? "");
-  const [fechamento, setFechamento] = useState(String(cartao?.diaFechamento ?? ""));
+  const [virada, setVirada] = useState(String(cartao?.diaVirada ?? ""));
   const [vencimento, setVencimento] = useState(String(cartao?.diaVencimento ?? ""));
-  const [naProxima, setNaProxima] = useState(cartao?.fechamentoNaProxima ?? true);
   const [principal, setPrincipal] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -124,9 +123,8 @@ function Formulario({ cartao, outros, onSalvar, onCancelar }: FormularioProps) {
     evento.preventDefault();
     const dados = {
       nome,
-      diaFechamento: Number(fechamento),
+      diaVirada: Number(virada),
       diaVencimento: vencimento === "" ? null : Number(vencimento),
-      fechamentoNaProxima: naProxima,
       principal,
     };
     try {
@@ -159,13 +157,13 @@ function Formulario({ cartao, outros, onSalvar, onCancelar }: FormularioProps) {
         />
       </label>
       <label>
-        Dia do fechamento
+        Dia em que vira
         <input
           type="number"
           min={1}
           max={31}
-          value={fechamento}
-          onChange={(e) => setFechamento(e.target.value)}
+          value={virada}
+          onChange={(e) => setVirada(e.target.value)}
           required
         />
       </label>
@@ -179,14 +177,10 @@ function Formulario({ cartao, outros, onSalvar, onCancelar }: FormularioProps) {
           onChange={(e) => setVencimento(e.target.value)}
         />
       </label>
-      <label className="marcar">
-        <input
-          type="checkbox"
-          checked={naProxima}
-          onChange={(e) => setNaProxima(e.target.checked)}
-        />
-        Compra no dia do fechamento vai para a próxima fatura
-      </label>
+      <p className="dica inteira">
+        É o primeiro dia da fatura nova: a compra feita nele já fica para a próxima. Se a sua fatura
+        fecha no último dia do mês, ela vira no dia 1.
+      </p>
       {outros > 0 && !cartao?.principal && (
         <label className="marcar">
           <input

@@ -3,10 +3,9 @@ import { nomeConfunde, normalizar } from "./lerLinha.ts";
 
 export type DadosDoCartao = {
   nome: string;
-  diaFechamento: number;
+  /** Primeiro dia da fatura nova: a compra feita nele já fica para a próxima. */
+  diaVirada: number;
   diaVencimento: number | null;
-  /** Se a compra no dia do fechamento já fica para a fatura seguinte. */
-  fechamentoNaProxima: boolean;
 };
 
 export type Cartao = DadosDoCartao & {
@@ -76,10 +75,7 @@ type Validacao = { ok: true; dados: DadosDoCartao } | { ok: false; erro: string 
 
 /** `outros` são os demais cartões da pessoa, para o nome não se repetir. */
 export function validarCartao(corpo: unknown, outros: Cartao[]): Validacao {
-  const { nome, diaFechamento, diaVencimento, fechamentoNaProxima } = (corpo ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const { nome, diaVirada, diaVencimento } = (corpo ?? {}) as Record<string, unknown>;
   const limpo = typeof nome === "string" ? nome.trim().replace(/\s+/g, " ") : "";
   if (limpo === "" || limpo.length > 30) {
     return { ok: false, erro: "Dê um nome ao cartão, com até 30 letras." };
@@ -90,16 +86,13 @@ export function validarCartao(corpo: unknown, outros: Cartao[]): Validacao {
   if (outros.some((c) => normalizar(c.nome) === normalizar(limpo))) {
     return { ok: false, erro: "Você já tem um cartão com esse nome." };
   }
-  if (!ehDia(diaFechamento)) {
-    return { ok: false, erro: "O dia do fechamento precisa ser de 1 a 31." };
+  if (!ehDia(diaVirada)) {
+    return { ok: false, erro: "O dia em que a fatura vira precisa ser de 1 a 31." };
   }
   if (diaVencimento !== null && !ehDia(diaVencimento)) {
     return { ok: false, erro: "O dia do vencimento precisa ser de 1 a 31, ou ficar vazio." };
   }
-  if (typeof fechamentoNaProxima !== "boolean") {
-    return { ok: false, erro: "Diga em qual fatura entra a compra no dia do fechamento." };
-  }
-  return { ok: true, dados: { nome: limpo, diaFechamento, diaVencimento, fechamentoNaProxima } };
+  return { ok: true, dados: { nome: limpo, diaVirada, diaVencimento } };
 }
 
 function ehDia(valor: unknown): valor is number {

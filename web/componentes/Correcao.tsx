@@ -1,6 +1,6 @@
 import { type SyntheticEvent, useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
-import { dataDoFechamento, faturaDaCompra, faturasPossiveis } from "../../src/faturas.ts";
+import { dataDaVirada, faturaDaCompra, faturasPossiveis } from "../../src/faturas.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { FORMAS_PAGAMENTO, lerValor } from "../../src/lerLinha.ts";
 import { corrigir, mensagemDe } from "../api.ts";
@@ -119,11 +119,11 @@ export function Correcao({ lancamento, cartoes, onSalvar, onCancelar }: Props) {
       )}
       {cartao && fatura && (
         <label>
-          Fatura que fecha em
+          Fatura que vira em
           <select value={fatura} onChange={(e) => setFaturaEscolhida(e.target.value)}>
             {faturasPossiveis(data).map((f) => (
               <option key={f} value={f}>
-                {formatarData(dataDoFechamento(f, cartao))}
+                {formatarData(dataDaVirada(f, cartao))}
               </option>
             ))}
           </select>
