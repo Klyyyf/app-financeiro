@@ -1,17 +1,28 @@
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import express, { type ErrorRequestHandler, type Express, type Response } from "express";
 import type { Banco } from "./banco.ts";
-import { corrigir, excluir, listarDoAno, listarDoMes, salvar, somar } from "./lancamentos.ts";
+import { listarCartoes } from "./cartoes.ts";
+import {
+  corrigir,
+  excluir,
+  listarDaFatura,
+  listarDoAno,
+  listarDoMes,
+  salvar,
+  somar,
+} from "./lancamentos.ts";
 import { dataDeHoje } from "./dataDeHoje.ts";
 import { lerLinha } from "./lerLinha.ts";
 import { podeEntrar } from "./convidados.ts";
 import { lerId } from "./lerId.ts";
 import type { Login } from "./login.ts";
 import { resumirAno } from "./resumo.ts";
+import { rotasCartoes } from "./rotasCartoes.ts";
 import { rotasConvidados } from "./rotasConvidados.ts";
 import { proteger } from "./seguranca.ts";
 import { validarLancamento } from "./validarLancamento.ts";
 
+const MES = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
 const NAO_ENCONTRADO = { erro: "Lançamento não encontrado." };
 
 type Opcoes = {
@@ -68,6 +79,22 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
     rotasConvidados(banco, dono),
   );
 
+  app.use("/api/cartoes", rotasCartoes(banco));
+
+  app.get("/api/faturas/:cartao/:fatura", async (req, res) => {
+    const { fatura } = req.params;
+    const cartaoId = lerId(req.params.cartao);
+    if (cartaoId === null || !MES.test(fatura)) {
+      res.status(400).json({ erro: "Fatura inválida." });
+      return;
+    }
+    // O cartão de outra pessoa dá uma fatura vazia, porque a busca é por dono.
+    const lancamentos = await listarDaFatura(banco, usuarioDe(res), cartaoId, fatura);
+    const { saldoCentavos } = somar(lancamentos);
+    // Um estorno entra como ganho e diminui a fatura. O "|| 0" evita o -0.
+    res.json({ totalCentavos: -saldoCentavos || 0, lancamentos });
+  });
+
   app.post("/api/lancamentos", async (req, res) => {
     const linha: unknown = req.body?.linha;
     if (typeof linha !== "string") {
@@ -79,17 +106,18 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
       res.status(400).json({ erro: "Fuso horário desconhecido." });
       return;
     }
-    const resultado = lerLinha(linha, hoje);
+    const resultado = lerLinha(linha, hoje, await listarCartoes(banco, usuarioDe(res)));
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    res.status(201).json(await salvar(banco, usuarioDe(res), resultado.lancamento));
+    const { lancamento, parcelas } = resultado;
+    res.status(201).json(await salvar(banco, usuarioDe(res), lancamento, parcelas));
   });
 
   app.get("/api/lancamentos", async (req, res) => {
     const { mes } = req.query;
-    if (typeof mes !== "string" || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+    if (typeof mes !== "string" || !MES.test(mes)) {
       res.status(400).json({ erro: "O mês precisa estar no formato AAAA-MM." });
       return;
     }
@@ -108,16 +136,18 @@ export function criarApp({ banco, login, url, dono, agora }: Opcoes): Express {
 
   app.put("/api/lancamentos/:id", async (req, res) => {
     const id = lerId(req.params.id);
-    const resultado = validarLancamento(req.body);
+    const resultado = validarLancamento(req.body, await listarCartoes(banco, usuarioDe(res)));
     if (!resultado.ok) {
       res.status(400).json({ erro: resultado.erro });
       return;
     }
-    if (id === null || !(await corrigir(banco, usuarioDe(res), id, resultado.lancamento))) {
+    const corrigido =
+      id === null ? null : await corrigir(banco, usuarioDe(res), id, resultado.lancamento);
+    if (corrigido === null) {
       res.status(404).json(NAO_ENCONTRADO);
       return;
     }
-    res.json({ id, ...resultado.lancamento });
+    res.json(corrigido);
   });
 
   app.delete("/api/lancamentos/:id", async (req, res) => {

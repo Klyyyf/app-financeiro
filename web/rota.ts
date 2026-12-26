@@ -1,21 +1,40 @@
 import { useSyncExternalStore } from "react";
 
-export const TELAS = ["inicio", "meses", "estatisticas", "perfil", "convites", "ajuda"] as const;
+export const TELAS = [
+  "inicio",
+  "meses",
+  "faturas",
+  "estatisticas",
+  "perfil",
+  "cartoes",
+  "convites",
+  "ajuda",
+] as const;
 export type Tela = (typeof TELAS)[number];
 
 export type Rota = {
   tela: Tela;
-  /** Mês (AAAA-MM) no início, ano (AAAA) em meses e estatísticas. Vazio é o atual. */
+  /**
+   * Mês (AAAA-MM) no início, ano (AAAA) em meses e estatísticas, cartão e fatura
+   * ("3/2027-01") em faturas. Vazio é o atual.
+   */
   periodo?: string;
 };
 
 const MES = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
 const ANO = /^(?!0000)\d{4}$/;
-const PERIODOS: Partial<Record<Tela, RegExp>> = { inicio: MES, meses: ANO, estatisticas: ANO };
+const FATURA = /^\d{1,10}(\/(?!0000)\d{4}-(0[1-9]|1[0-2]))?$/;
+const PERIODOS: Partial<Record<Tela, RegExp>> = {
+  inicio: MES,
+  meses: ANO,
+  faturas: FATURA,
+  estatisticas: ANO,
+};
 
 /** Lê "#/meses/2026". Um endereço desconhecido leva ao início. */
 export function lerRota(hash: string): Rota {
-  const [nome, periodo = ""] = hash.replace(/^#\/?/, "").split("/");
+  const [nome, ...resto] = hash.replace(/^#\/?/, "").split("/");
+  const periodo = resto.join("/");
   const tela = TELAS.find((t) => t === nome) ?? "inicio";
   return PERIODOS[tela]?.test(periodo) ? { tela, periodo } : { tela };
 }

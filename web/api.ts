@@ -1,3 +1,4 @@
+import type { Cartao, DadosDoCartao } from "../src/cartoes.ts";
 import type { Convidado } from "../src/convidados.ts";
 import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
 import type { Lancamento } from "../src/lerLinha.ts";
@@ -9,12 +10,19 @@ export type DadosDoMes = {
   lancamentos: LancamentoSalvo[];
 };
 
+export type DadosDaFatura = { totalCentavos: number; lancamentos: LancamentoSalvo[] };
+
 export function listarMes(mes: string): Promise<DadosDoMes> {
   return chamar("GET", `lancamentos?mes=${mes}`);
 }
 
 export function buscarResumo(ano: string): Promise<ResumoDoAno> {
   return chamar("GET", `resumo?ano=${ano}`);
+}
+
+/** A chave é "cartão/fatura", como "3/2027-01". */
+export function buscarFatura(chave: string): Promise<DadosDaFatura> {
+  return chamar("GET", `faturas/${chave}`);
 }
 
 export function criar(linha: string): Promise<LancamentoSalvo> {
@@ -34,6 +42,15 @@ export function excluir(id: number): Promise<void> {
 export function buscarEu(): Promise<{ dono: boolean }> {
   return chamar("GET", "eu");
 }
+
+type CartaoEnviado = DadosDoCartao & { principal: boolean };
+
+export const cartoes = {
+  listar: (): Promise<Cartao[]> => chamar("GET", "cartoes"),
+  criar: (dados: CartaoEnviado): Promise<void> => chamar("POST", "cartoes", dados),
+  editar: (id: number, dados: CartaoEnviado): Promise<void> => chamar("PUT", `cartoes/${id}`, dados),
+  excluir: (id: number): Promise<void> => chamar("DELETE", `cartoes/${id}`),
+};
 
 export const convites = {
   listar: (): Promise<Convidado[]> => chamar("GET", "convidados"),

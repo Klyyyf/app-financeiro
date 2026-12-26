@@ -11,6 +11,9 @@ function exemplo(mudancas: Partial<LancamentoSalvo>): LancamentoSalvo {
     descricao: "x",
     data: "2026-03-10",
     formaPagamento: null,
+    cartaoId: null,
+    fatura: null,
+    parcela: null,
     ...mudancas,
   };
 }

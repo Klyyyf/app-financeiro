@@ -1,3 +1,6 @@
+import type { Cartao } from "./cartoes.ts";
+import { faturaDaCompra } from "./faturas.ts";
+
 export type FormaPagamento = "crédito" | "débito" | "pix" | "dinheiro" | "boleto" | "vale";
 
 export type Lancamento = {
@@ -7,10 +10,15 @@ export type Lancamento = {
   /** Formato AAAA-MM-DD, que ordena corretamente como texto. */
   data: string;
   formaPagamento: FormaPagamento | null;
+  /** Só em compras no crédito, quando a pessoa cadastrou o cartão. */
+  cartaoId: number | null;
+  /** Mês (AAAA-MM) em que fecha a fatura. Null quando não há cartão. */
+  fatura: string | null;
+  parcela: { numero: number; total: number } | null;
 };
 
 export type Resultado =
-  | { ok: true; lancamento: Lancamento }
+  | { ok: true; lancamento: Lancamento; parcelas: number }
   | { ok: false; erro: string };
 
 // As chaves não têm acento porque o texto digitado é normalizado antes da busca.
@@ -34,8 +42,9 @@ const DIAS_ATRAS = new Map([
 /**
  * Transforma uma linha como "35 ifood ontem crédito" em um lançamento.
  * `hoje` (AAAA-MM-DD) vem de fora para que os testes não dependam do relógio.
+ * O valor é o total da compra; quem divide em parcelas é parcelar().
  */
-export function lerLinha(linha: string, hoje: string): Resultado {
+export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): Resultado {
   const partes = linha.trim().match(/^([+-]?)\s*(?:R\$)?\s*(\S+)\s*(.*)$/i);
   const valorCentavos = lerValor(partes?.[2] ?? "");
   if (valorCentavos === null) {
@@ -53,8 +62,24 @@ export function lerLinha(linha: string, hoje: string): Resultado {
     return { ok: false, erro: `A data ${palavraData} não existe.` };
   }
 
-  const palavraForma = retirarUltima(palavras, (p) => FORMAS.has(normalizar(p)));
-  const formaPagamento = FORMAS.get(normalizar(palavraForma ?? "")) ?? null;
+  const tipo = partes?.[1] === "+" ? "ganho" : "gasto";
+  const ehForma = (palavra: string) => FORMAS.has(normalizar(palavra));
+  const formaPagamento = FORMAS.get(normalizar(palavras.findLast(ehForma) ?? "")) ?? null;
+
+  // Fora do crédito, "2x" faz parte da descrição: "30 pizza 2x pix".
+  const parcelas = formaPagamento === "crédito" ? retirarParcelas(palavras) : 1;
+  if (parcelas === 0 || valorCentavos < parcelas) {
+    return { ok: false, erro: "Não dá para dividir esse valor nessas parcelas." };
+  }
+
+  let cartao: Cartao | undefined;
+  const posicao = palavras.findLastIndex(ehForma);
+  if (posicao !== -1) palavras.splice(posicao, 1);
+  if (formaPagamento === "crédito") {
+    cartao = retirarCartao(palavras, posicao, cartoes);
+    // Um ganho no crédito é estorno, e só entra na fatura se disser o cartão.
+    if (tipo === "gasto") cartao ??= cartoes.find((c) => c.principal);
+  }
 
   const descricao = palavras.join(" ");
   if (descricao === "") {
@@ -64,12 +89,16 @@ export function lerLinha(linha: string, hoje: string): Resultado {
   return {
     ok: true,
     lancamento: {
-      tipo: partes?.[1] === "+" ? "ganho" : "gasto",
+      tipo,
       valorCentavos,
       descricao,
       data,
       formaPagamento,
+      cartaoId: cartao?.id ?? null,
+      fatura: cartao ? faturaDaCompra(data, cartao) : null,
+      parcela: null,
     },
+    parcelas,
   };
 }
 
@@ -129,6 +158,57 @@ export function dataExiste(texto: string): boolean {
   return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === texto;
 }
 
+/** Tira "10x" ou "em 10x" da lista e devolve o número. Sem parcelas, é 1. */
+function retirarParcelas(palavras: string[]): number {
+  const indice = palavras.findLastIndex(pareceParcela);
+  if (indice === -1) return 1;
+  const [palavra = ""] = palavras.splice(indice, 1);
+  if (normalizar(palavras[indice - 1] ?? "") === "em") palavras.splice(indice - 1, 1);
+  return Number(palavra.slice(0, -1));
+}
+
+function pareceParcela(palavra: string): boolean {
+  return /^\d{1,2}x$/i.test(palavra);
+}
+
+/**
+ * Procura um cartão ao lado de onde estava a palavra "crédito", primeiro depois
+ * e então antes, e tira o nome da lista. Em outro lugar, ele é descrição.
+ */
+function retirarCartao(palavras: string[], posicao: number, cartoes: Cartao[]): Cartao | undefined {
+  const candidatos = cartoes
+    .map((cartao) => ({ cartao, nome: normalizar(cartao.nome), tamanho: cartao.nome.split(" ").length }))
+    // "nubank pj" antes de "nubank".
+    .sort((a, b) => b.tamanho - a.tamanho);
+
+  const ehNome = (inicio: number, nome: string, tamanho: number) =>
+    normalizar(palavras.slice(inicio, inicio + tamanho).join(" ")) === nome;
+
+  for (const { cartao, nome, tamanho } of candidatos) {
+    if (ehNome(posicao, nome, tamanho)) {
+      palavras.splice(posicao, tamanho);
+      return cartao;
+    }
+  }
+  for (const { cartao, nome, tamanho } of candidatos) {
+    const inicio = posicao - tamanho;
+    // Precisa sobrar descrição, e "camisa do inter" não fala do cartão.
+    const anterior = normalizar(palavras[inicio - 1] ?? "");
+    if (inicio > 0 && !["de", "da", "do"].includes(anterior) && ehNome(inicio, nome, tamanho)) {
+      palavras.splice(inicio, tamanho);
+      return cartao;
+    }
+  }
+  return undefined;
+}
+
+/** Diz se um nome de cartão tem palavras que a linha usa para outra coisa. */
+export function nomeConfunde(nome: string): boolean {
+  return nome
+    .split(" ")
+    .some((p) => FORMAS.has(normalizar(p)) || pareceData(p) || pareceParcela(p));
+}
+
 /** Remove da lista a última palavra que atende à condição e a devolve. */
 function retirarUltima(
   palavras: string[],
@@ -138,6 +218,6 @@ function retirarUltima(
   return indice === -1 ? undefined : palavras.splice(indice, 1)[0];
 }
 
-function normalizar(texto: string): string {
+export function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }

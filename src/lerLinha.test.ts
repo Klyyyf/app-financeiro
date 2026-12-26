@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { Cartao } from "./cartoes.ts";
 import { lerLinha } from "./lerLinha.ts";
 
 const HOJE = "2026-12-23";
@@ -16,6 +17,9 @@ test("lê a linha completa", () => {
     descricao: "ifood",
     data: "2026-12-22",
     formaPagamento: "crédito",
+    cartaoId: null,
+    fatura: null,
+    parcela: null,
   });
 });
 
@@ -111,5 +115,74 @@ test.each([
   expect(lerLinha(linha, HOJE)).toEqual({
     ok: false,
     erro: expect.stringContaining(erro),
+  });
+});
+
+describe("cartões e parcelas", () => {
+  const cartao = (id: number, nome: string, principal = false): Cartao => ({
+    id,
+    nome,
+    principal,
+    diaFechamento: 5,
+    diaVencimento: null,
+    fechamentoNaProxima: true,
+  });
+  const CARTOES = [cartao(1, "Nubank", true), cartao(2, "Itaú"), cartao(3, "Nubank PJ")];
+
+  function lerCompra(linha: string, cartoes = CARTOES) {
+    const resultado = lerLinha(linha, HOJE, cartoes);
+    if (!resultado.ok) throw new Error(resultado.erro);
+    const { descricao, cartaoId } = resultado.lancamento;
+    return [descricao, cartaoId, resultado.parcelas];
+  }
+
+  test.each([
+    ["120 mercado crédito itau", "mercado", 2],
+    ["120 mercado itaú credito", "mercado", 2],
+    ["120 mercado crédito nubank pj", "mercado", 3],
+    ["120 mercado crédito nubank", "mercado", 1],
+    ["120 crédito itaú mercado", "mercado", 2],
+    ["120 mercado crédito itaú ontem", "mercado", 2],
+    ["120 mercado crédito", "mercado", 1],
+    // Sem "crédito", ou longe dele, o nome é só descrição.
+    ["120 anuidade itaú", "anuidade itaú", null],
+    ["120 camisa do itaú crédito", "camisa do itaú", 1],
+    ["120 itaú crédito", "itaú", 1],
+    ["120 mercado pix", "mercado", null],
+  ])("%s: %s, cartão %s", (linha, descricao, id) => {
+    expect(lerCompra(linha)).toEqual([descricao, id, 1]);
+  });
+
+  test("a fatura segue o dia de fechamento do cartão", () => {
+    const fatura = (data: string) => {
+      const resultado = lerLinha(`10 café crédito ${data}`, HOJE, CARTOES);
+      return resultado.ok && resultado.lancamento.fatura;
+    };
+    expect(fatura("4/12")).toBe("2026-12");
+    expect(fatura("5/12")).toBe("2027-01");
+  });
+
+  test("estorno só entra na fatura de um cartão citado", () => {
+    expect(lerCompra("+50 estorno crédito")).toEqual(["estorno", null, 1]);
+    expect(lerCompra("+50 estorno crédito itaú")).toEqual(["estorno", 2, 1]);
+  });
+
+  test.each([
+    ["1200 notebook 10x crédito itaú", "notebook", 2, 10],
+    ["1200 notebook crédito itaú 10x", "notebook", 2, 10],
+    ["1200 notebook crédito 10x itaú", "notebook", 2, 10],
+    ["1200 notebook em 10X crédito", "notebook", 1, 10],
+    ["1200 notebook 1x crédito", "notebook", 1, 1],
+    ["30 pizza 2x pix", "pizza 2x", null, 1],
+  ])("%s: %s, cartão %s, %ix", (linha, ...esperado) => {
+    expect(lerCompra(linha)).toEqual(esperado);
+  });
+
+  test("parcela sem cartão cadastrado", () => {
+    expect(lerCompra("1200 notebook 10x crédito", [])).toEqual(["notebook", null, 10]);
+  });
+
+  test.each(["10 bala 0x crédito", "0,05 bala 10x crédito"])("recusa %s", (linha) => {
+    expect(lerLinha(linha, HOJE)).toMatchObject({ ok: false });
   });
 });
