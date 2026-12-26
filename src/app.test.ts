@@ -85,7 +85,7 @@ const IFOOD = {
   cartaoId: null,
   fatura: null,
   parcela: null,
-  categoria: null,
+  categoria: "Restaurantes",
   objetivoId: null,
 };
 
@@ -665,33 +665,107 @@ describe("categorias e reservas", () => {
     (await reservas("GET", "", undefined, cookie)).corpo[0]?.saldoCentavos;
   const doMes = async (mes = "2026-12") => (await chamar("GET", `?mes=${mes}`)).corpo;
 
-  beforeEach(() => banco.executar("TRUNCATE objetivos RESTART IDENTITY"));
+  beforeEach(() => banco.executar("TRUNCATE objetivos, regras RESTART IDENTITY"));
 
-  test("a categoria vale para todas as parcelas, e só da mesma compra", async () => {
-    await lancar("7 café");
-    const { id } = (await lancar("100 tênis 2x crédito essencial")).corpo;
-    expect((await doMes("2027-01")).lancamentos).toMatchObject([{ categoria: "essencial" }]);
+  const trocar = (id: number, corpo: unknown, cookie = cookieDaAna) =>
+    chamar("PUT", `/${id}/categoria`, corpo, cookie);
+  const categorias = async (mes?: string) =>
+    (await doMes(mes)).lancamentos.map((l: { categoria: string }) => l.categoria);
 
-    const mudar = (categoria: unknown) => chamar("PUT", `/${id}/categoria`, { categoria });
-    expect((await mudar("não essencial")).status).toBe(204);
+  test("trocar a categoria vale para as parcelas e para os próximos com o mesmo nome", async () => {
+    const { id } = (await lancar("100 zé 2x crédito")).corpo;
+    expect(await categorias("2027-01")).toEqual(["Outros"]);
+
+    expect(await trocar(id, { categoria: "Mercado" })).toEqual({ status: 200, corpo: { outros: 0 } });
+    expect(await categorias("2027-01")).toEqual(["Mercado"]);
     expect((await doMes("2027-01")).lancamentos).toMatchObject([
-      { categoria: "não essencial", valorCentavos: 5000, parcela: { numero: 2, total: 2 } },
+      { valorCentavos: 5000, parcela: { numero: 2, total: 2 } },
     ]);
-    expect((await doMes()).lancamentos).toMatchObject([
-      { descricao: "tênis", categoria: "não essencial" },
-      { descricao: "café", categoria: null },
-    ]);
+    expect((await lancar("9 ZE")).corpo.categoria).toBe("Mercado");
 
-    const { id: _id, ...compra } = (await doMes()).lancamentos[0];
-    await chamar("PUT", `/${id}`, { ...compra, categoria: null });
-    expect((await doMes("2027-01")).lancamentos).toMatchObject([{ categoria: null }]);
-    expect((await mudar("luxo")).status).toBe(400);
-    expect((await mudar(undefined)).status).toBe(400);
+    // Vale a última escolha, e só uma regra fica guardada.
+    await trocar(id, { categoria: "Lazer" });
+    expect((await lancar("9 zé")).corpo.categoria).toBe("Lazer");
+    expect(await banco.consultar("SELECT id FROM regras")).toHaveLength(1);
   });
 
-  test("só gastos têm categoria", async () => {
-    const { id } = (await lancar("+10 venda")).corpo;
-    expect((await chamar("PUT", `/${id}/categoria`, { categoria: "essencial" })).status).toBe(404);
+  test("os antigos com o mesmo nome só mudam se a pessoa pedir", async () => {
+    await lancar("100 zé 3x crédito");
+    await lancar("5 zé 30/11/2026");
+    await lancar("7 zé da esquina");
+    const { id } = (await lancar("9 zé")).corpo;
+
+    // A compra parcelada conta uma vez só.
+    expect((await trocar(id, { categoria: "Mercado" })).corpo).toEqual({ outros: 2 });
+    expect(await categorias()).toEqual(["Mercado", "Outros", "Outros"]);
+    expect((await trocar(id, { categoria: "Mercado", todos: true })).corpo).toEqual({ outros: 0 });
+    expect(await categorias()).toEqual(["Mercado", "Outros", "Mercado"]);
+    expect(await categorias("2026-11")).toEqual(["Mercado"]);
+    expect(await categorias("2027-01")).toEqual(["Mercado"]);
+  });
+
+  test("corrigir pelo formulário também ensina, e arrumar o nome refaz o palpite", async () => {
+    const { id, ...gasto } = (await lancar("35 ifod")).corpo;
+    expect(gasto.categoria).toBe("Outros");
+    const arrumado = await chamar("PUT", `/${id}`, { ...gasto, descricao: "ifood" });
+    expect(arrumado.corpo.categoria).toBe("Restaurantes");
+    expect(await banco.consultar("SELECT id FROM regras")).toEqual([]);
+
+    await chamar("PUT", `/${id}`, { ...arrumado.corpo, categoria: "Lazer" });
+    expect((await lancar("20 ifood")).corpo.categoria).toBe("Lazer");
+  });
+
+  test("recusa categoria desconhecida, e só gastos têm uma", async () => {
+    const { id } = (await lancar("35 ifood")).corpo;
+    for (const categoria of ["Luxo", null, undefined, 3]) {
+      expect((await trocar(id, { categoria })).status).toBe(400);
+    }
+    expect((await chamar("PUT", `/${id}`, { ...IFOOD, categoria: "Luxo" })).status).toBe(400);
+    const ganho = (await lancar("+10 venda")).corpo;
+    expect((await trocar(ganho.id, { categoria: "Lazer" })).status).toBe(404);
+  });
+
+  test("um gasto anterior às categorias recebe a do dicionário", async () => {
+    const { id } = (await lancar("35 uber")).corpo;
+    const [dono] = await banco.consultar<{ usuario_id: string }>("SELECT usuario_id FROM lancamentos");
+    const antigo = JSON.stringify({ valorCentavos: 3500, descricao: "uber", formaPagamento: null });
+    await banco.consultar("UPDATE lancamentos SET conteudo = $1 WHERE id = $2", [
+      CIFRA.cifrar(antigo, dono!.usuario_id),
+      id,
+    ]);
+    expect(await categorias()).toEqual(["Transporte"]);
+  });
+
+  test("cada pessoa define o que é essencial, e o resumo acompanha", async () => {
+    const definir = (corpo: unknown, cookie = cookieDaAna) =>
+      chamar("PUT", "", corpo, cookie, "categorias");
+    const divisao = async (cookie = cookieDaAna) =>
+      (await chamar("GET", "?ano=2026", undefined, cookie, "resumo")).corpo.divisao;
+    await lancar("10 cinema");
+    expect(await divisao()).toEqual({ essencial: 0, naoEssencial: 1000, semDefinicao: 0 });
+
+    expect((await definir({ categoria: "Lazer", essencial: true })).status).toBe(204);
+    expect(await divisao()).toEqual({ essencial: 1000, naoEssencial: 0, semDefinicao: 0 });
+    await definir({ categoria: "Lazer", essencial: null });
+    expect(await divisao()).toEqual({ essencial: 0, naoEssencial: 0, semDefinicao: 1000 });
+
+    const daBia = await chamar("GET", "", undefined, cookieDaBia, "categorias");
+    expect(daBia.corpo).toMatchObject({ Lazer: false, "Cuidados pessoais": true });
+    expect((await definir({ categoria: "Luxo", essencial: true })).status).toBe(400);
+    expect((await definir({ categoria: "Lazer" })).status).toBe(400);
+  });
+
+  test("o que uma pessoa ensina não muda o app da outra", async () => {
+    const { id } = (await lancar("35 ifood")).corpo;
+    const daBia = (await lancar("35 ifood", cookieDaBia)).corpo;
+    await trocar(id, { categoria: "Lazer", todos: true });
+
+    expect((await lancar("35 ifood", cookieDaBia)).corpo.categoria).toBe("Restaurantes");
+    const { lancamentos } = (await chamar("GET", "?mes=2026-12", undefined, cookieDaBia)).corpo;
+    expect(lancamentos).toMatchObject([
+      { categoria: "Restaurantes" },
+      { id: daBia.id, categoria: "Restaurantes" },
+    ]);
   });
 
   test("guardar cria o objetivo uma vez, e o saldo do mês desconta", async () => {
@@ -786,25 +860,27 @@ describe("categorias e reservas", () => {
     const { id: daBia } = (await lancar("5 reserva viagem", cookieDaBia)).corpo;
     expect((await chamar("PUT", `/${daBia}`, reserva, cookieDaBia)).status).toBe(400);
     const { id: gasto } = (await lancar("9 pão")).corpo;
-    const categoria = { categoria: "essencial" };
-    expect((await chamar("PUT", `/${gasto}/categoria`, categoria, cookieDaBia)).status).toBe(404);
+    expect((await trocar(gasto, { categoria: "Lazer", todos: true }, cookieDaBia)).status).toBe(404);
     expect(await saldo()).toBe(20000);
-    expect((await doMes()).lancamentos).toMatchObject([{ id: gasto, categoria: null }, { id }]);
+    expect((await doMes()).lancamentos).toMatchObject([{ id: gasto, categoria: "Mercado" }, { id }]);
   });
 
   test("sem sessão, nada responde", async () => {
     expect((await reservas("GET", "", undefined, "")).status).toBe(401);
-    expect((await chamar("PUT", "/1/categoria", { categoria: null }, "")).status).toBe(401);
+    expect((await trocar(1, { categoria: "Lazer" }, "")).status).toBe(401);
+    expect((await chamar("GET", "", undefined, "", "categorias")).status).toBe(401);
   });
 
   test("o banco não guarda nomes, metas nem categorias que dê para ler", async () => {
     await lancar("200 reserva viagem");
     await reservas("PUT", "/1", { nome: "viagem", metaCentavos: 123456 });
-    await lancar("10 café essencial");
+    const { id } = (await lancar("10 café")).corpo;
+    await trocar(id, { categoria: "Lazer" });
     const linhas = JSON.stringify([
       await banco.consultar("SELECT * FROM objetivos"),
+      await banco.consultar("SELECT * FROM regras"),
       await banco.consultar("SELECT * FROM lancamentos"),
     ]);
-    expect(linhas).not.toMatch(/viagem|123456|essencial/i);
+    expect(linhas).not.toMatch(/viagem|123456|café|lazer/i);
   });
 });

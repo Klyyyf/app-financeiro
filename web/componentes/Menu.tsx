@@ -13,6 +13,7 @@ const ITENS = [
 const DENTRO_DE: Partial<Record<Tela, Tela>> = {
   cartoes: "faturas",
   reservas: "inicio",
+  categorias: "estatisticas",
   convites: "perfil",
   ajuda: "perfil",
 };

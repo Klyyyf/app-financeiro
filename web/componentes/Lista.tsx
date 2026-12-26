@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
+import { CATEGORIAS, type Categoria } from "../../src/categorias.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { ehReserva } from "../../src/lerLinha.ts";
 import type { Objetivo } from "../../src/reservas.ts";
@@ -103,7 +104,7 @@ function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
           {descricao}{" "}
           {detalhes.length > 0 && <small>{detalhes.join(" · ")}</small>}
         </span>
-        {tipo === "gasto" && <BotaoCategoria gasto={lancamento} onMudar={onMudar} onErro={setErro} />}
+        {tipo === "gasto" && <EtiquetaCategoria gasto={lancamento} onMudar={onMudar} onErro={setErro} />}
         {/* Reservas não têm cor: não são ganho nem gasto. */}
         <span className={`valor ${ehReserva(lancamento) ? "" : tipo}`}>
           {entra ? "+" : "−"} {valor}
@@ -138,41 +139,44 @@ function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
   );
 }
 
-type BotaoProps = {
+type CategoriaProps = {
   gasto: LancamentoSalvo;
   onMudar: () => void;
   onErro: (erro: string | null) => void;
 };
 
-/** Cada toque passa para a próxima: nenhuma, essencial, não essencial. */
-function BotaoCategoria({ gasto: { id, descricao, categoria }, onMudar, onErro }: BotaoProps) {
-  const [mudando, setMudando] = useState(false);
-  const proxima =
-    categoria === null ? "essencial" : categoria === "essencial" ? "não essencial" : null;
+/** A etiqueta da categoria. Por cima dela há um select invisível, que abre a lista. */
+function EtiquetaCategoria({ gasto, onMudar, onErro }: CategoriaProps) {
+  const { id, descricao } = gasto;
+  const atual = gasto.categoria ?? "Outros";
 
-  async function trocar() {
-    if (mudando) return;
-    setMudando(true);
+  async function trocar(categoria: Categoria) {
     try {
-      await mudarCategoria(id, proxima);
+      const { outros } = await mudarCategoria(id, categoria);
+      const pergunta =
+        outros === 1
+          ? `Há outro "${descricao}" em outra categoria. Mudar também para ${categoria}?`
+          : `Há outros ${outros} "${descricao}" em outra categoria. Mudar todos para ${categoria}?`;
+      if (outros > 0 && window.confirm(pergunta)) await mudarCategoria(id, categoria, true);
       onErro(null);
-      onMudar();
     } catch (e) {
       onErro(mensagemDe(e));
-    } finally {
-      setMudando(false);
     }
+    onMudar();
   }
 
   return (
-    <button
-      type="button"
-      className={categoria ? "categoria" : "categoria vazia"}
-      title={`Trocar para ${proxima ?? "sem categoria"}`}
-      aria-label={`Categoria de ${descricao}: ${categoria ?? "nenhuma"}. Trocar para ${proxima ?? "nenhuma"}`}
-      onClick={trocar}
-    >
-      <span>{categoria ?? "categoria"}</span>
-    </button>
+    <span className="categoria">
+      <span aria-hidden="true">{atual}</span>
+      <select
+        aria-label={`Categoria de ${descricao}`}
+        value={atual}
+        onChange={(e) => trocar(e.target.value as Categoria)}
+      >
+        {CATEGORIAS.map((c) => (
+          <option key={c}>{c}</option>
+        ))}
+      </select>
+    </span>
   );
 }

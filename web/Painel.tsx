@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { buscarEu, cartoes as apiCartoes, reservas as apiReservas } from "./api.ts";
 import { Cartoes } from "./componentes/Cartoes.tsx";
+import { Categorias } from "./componentes/Categorias.tsx";
 import { Convites } from "./componentes/Convites.tsx";
 import { Estatisticas } from "./componentes/Estatisticas.tsx";
 import { Faturas } from "./componentes/Faturas.tsx";
@@ -56,6 +57,8 @@ export function Painel({ nome, email }: Props) {
         return cartoes && <Cartoes cartoes={cartoes} onMudar={recarregar} />;
       case "reservas":
         return objetivos && <Reservas objetivos={objetivos} onMudar={reservas.recarregar} />;
+      case "categorias":
+        return <Categorias />;
       case "convites":
         return ehDono ? <Convites /> : <p className="vazio">Só o dono do app gerencia os convites.</p>;
       case "ajuda":

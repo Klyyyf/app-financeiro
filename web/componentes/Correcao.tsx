@@ -3,13 +3,13 @@ import type { Cartao } from "../../src/cartoes.ts";
 import { dataDaVirada, faturaDaCompra, faturasPossiveis } from "../../src/faturas.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import {
-  CATEGORIAS,
   ehReserva,
   FORMAS_PAGAMENTO,
   type Lancamento,
   lerValor,
 } from "../../src/lerLinha.ts";
 import type { Objetivo } from "../../src/reservas.ts";
+import { CATEGORIAS } from "../../src/categorias.ts";
 import { corrigir, mensagemDe } from "../api.ts";
 import { centavosParaCampo, formatarData } from "../formato.ts";
 
@@ -143,7 +143,7 @@ export function Correcao({ lancamento, cartoes, objetivos, onSalvar, onCancelar 
             value={categoria ?? ""}
             onChange={(e) => setCategoria(CATEGORIAS.find((c) => c === e.target.value) ?? null)}
           >
-            <option value="">sem categoria</option>
+            {categoria === null && <option value="">pela descrição</option>}
             {CATEGORIAS.map((c) => (
               <option key={c}>{c}</option>
             ))}

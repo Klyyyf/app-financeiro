@@ -1,5 +1,6 @@
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
-import { CATEGORIAS, FORMAS_PAGAMENTO } from "../../src/lerLinha.ts";
+import { CATEGORIAS } from "../../src/categorias.ts";
+import { FORMAS_PAGAMENTO } from "../../src/lerLinha.ts";
 import { contarFiltros, type Filtro, SEM_FILTRO } from "../filtro.ts";
 import { formatarCentavos } from "../formato.ts";
 
@@ -38,7 +39,6 @@ export function Filtros({ filtro, achados, onMudar }: Props) {
             {CATEGORIAS.map((c) => (
               <option key={c}>{c}</option>
             ))}
-            <option value="nenhum">sem categoria</option>
           </select>
         </label>
         <label>

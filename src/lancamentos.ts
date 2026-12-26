@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Banco } from "./banco.ts";
-import type { Categoria, Lancamento } from "./lerLinha.ts";
+import { type Categoria, chaveDe, classificar, lerCategoria } from "./categorias.ts";
+import type { Lancamento } from "./lerLinha.ts";
 import { somarMeses } from "./mes.ts";
 import { parcelar } from "./parcelar.ts";
 
@@ -128,42 +129,65 @@ export async function buscar(
 }
 
 function abrir(banco: Banco, usuarioId: string, { conteudo, ...linha }: Linha): LancamentoSalvo {
-  return { ...linha, ...lerConteudo(banco, usuarioId, conteudo) };
+  const aberto = lerConteudo(banco, usuarioId, conteudo);
+  // Gastos anteriores às categorias recebem a do dicionário.
+  const categoria =
+    linha.tipo === "gasto" ? (lerCategoria(aberto.categoria) ?? classificar(aberto.descricao)) : null;
+  return { ...linha, ...aberto, categoria };
 }
 
 /**
- * Muda a categoria de um gasto e das outras parcelas da mesma compra. Devolve
- * false quando ele não existe ou não é um gasto.
+ * Muda a categoria de um gasto e das outras parcelas dele. Com `todos`, muda
+ * também os outros gastos com o mesmo nome. Devolve quantas compras com esse
+ * nome continuam em outra categoria, ou null quando o gasto não existe.
  */
 export async function mudarCategoria(
   banco: Banco,
   usuarioId: string,
   id: number,
-  categoria: Categoria | null,
-): Promise<boolean> {
-  const linhas = await banco.consultar<{ id: number; conteudo: string }>(
-    `SELECT id, conteudo FROM lancamentos
-     WHERE usuario_id = $2 AND tipo = 'gasto'
-       AND (id = $1 OR compra = (SELECT compra FROM lancamentos WHERE id = $1 AND usuario_id = $2))`,
-    [id, usuarioId],
+  categoria: Categoria,
+  todos = false,
+): Promise<{ descricao: string; outros: number } | null> {
+  // A descrição é cifrada, então a busca pelo nome é feita aqui.
+  const linhas = await banco.consultar<Linha & { compra: string | null }>(
+    `SELECT id, tipo, to_char(data, 'YYYY-MM-DD') AS data, conteudo, compra
+     FROM lancamentos
+     WHERE usuario_id = $1 AND tipo = 'gasto'`,
+    [usuarioId],
   );
-  if (!linhas.some((l) => l.id === id)) return false;
+  const gastos = linhas.map(({ compra, ...linha }) => ({
+    compra: compra ?? String(linha.id),
+    gasto: abrir(banco, usuarioId, linha),
+  }));
+  const alvo = gastos.find((g) => g.gasto.id === id);
+  if (!alvo) return null;
 
-  const novos = linhas.map(({ conteudo }) =>
-    banco.cifra.cifrar(
-      JSON.stringify({ ...lerConteudo(banco, usuarioId, conteudo), categoria }),
-      usuarioId,
-    ),
+  const { descricao } = alvo.gasto;
+  const mesmoNome = gastos.filter(
+    (g) =>
+      g.compra !== alvo.compra &&
+      g.gasto.categoria !== categoria &&
+      chaveDe(g.gasto.descricao) === chaveDe(descricao),
   );
-  // O unnest transforma as duas listas numa tabela, para mudar todas as
-  // parcelas num comando só.
+  const mudam = [
+    ...gastos.filter((g) => g.compra === alvo.compra),
+    ...(todos ? mesmoNome : []),
+  ].map((g) => g.gasto);
+
+  // O unnest transforma as duas listas numa tabela, para mudar tudo num
+  // comando só.
   await banco.consultar(
     `UPDATE lancamentos SET conteudo = novos.conteudo
      FROM unnest($2::integer[], $3::text[]) AS novos (id, conteudo)
      WHERE lancamentos.id = novos.id AND usuario_id = $1`,
-    [usuarioId, linhas.map((l) => l.id), novos],
+    [
+      usuarioId,
+      mudam.map((g) => g.id),
+      mudam.map((g) => cifrarConteudo(banco, usuarioId, { ...g, categoria })),
+    ],
   );
-  return true;
+  // Uma compra parcelada conta uma vez só.
+  return { descricao, outros: todos ? 0 : new Set(mesmoNome.map((g) => g.compra)).size };
 }
 
 /** Corrige um lançamento, ou só uma parcela. Devolve null quando ele não existe. */
@@ -218,8 +242,12 @@ export function somar(lancamentos: Lancamento[]): Totais {
   };
 }
 
-function cifrarConteudo(banco: Banco, usuarioId: string, lancamento: Lancamento): string {
-  const { tipo: _tipo, data: _data, ...conteudo } = lancamento;
+function cifrarConteudo(
+  banco: Banco,
+  usuarioId: string,
+  lancamento: Lancamento | LancamentoSalvo,
+): string {
+  const { id: _id, tipo: _tipo, data: _data, ...conteudo } = { id: 0, ...lancamento };
   return banco.cifra.cifrar(JSON.stringify(conteudo), usuarioId);
 }
 

@@ -42,7 +42,7 @@ const PASSOS = [
   {
     titulo: "Categorias e reservas",
     texto:
-      "Termine um gasto com essencial ou não essencial, como 120 mercado essencial. Para guardar dinheiro, escreva reserva e o objetivo. Para usar o que guardou, escreva retirada.",
+      "O app escolhe a categoria de cada gasto pela descrição. Se errar, toque nela na lista e escolha outra: ele aprende para a próxima. Para guardar dinheiro, escreva reserva e o objetivo. Para usar o que guardou, escreva retirada.",
     exemplo: "200 reserva viagem",
   },
   {

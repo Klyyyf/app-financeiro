@@ -1,5 +1,6 @@
 import type { Banco } from "./banco.ts";
-import { nomeConfunde, normalizar } from "./lerLinha.ts";
+import { nomeConfunde } from "./lerLinha.ts";
+import { normalizar } from "./texto.ts";
 
 export type DadosDoCartao = {
   nome: string;

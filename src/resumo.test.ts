@@ -32,7 +32,7 @@ test("separa os totais por mês e soma o ano", () => {
     mes: "2026-01",
     quantidade: 2,
     totais: { ganhosCentavos: 300010, gastosCentavos: 20, reservadoCentavos: 0, saldoCentavos: 299990 },
-    categorias: { essencial: 0, naoEssencial: 0, semCategoria: 20 },
+    divisao: { essencial: 0, naoEssencial: 0, semDefinicao: 20 },
   });
   expect(meses[1]!.quantidade).toBe(0);
   expect(meses[11]!.totais.saldoCentavos).toBe(-5);
@@ -63,17 +63,23 @@ test("lista só os cinco maiores gastos", () => {
   expect(maioresGastos.map((l) => l.valorCentavos)).toEqual([9, 8, 7, 5, 3]);
 });
 
-test("separa os gastos por categoria e desconta do saldo só o que ficou guardado", () => {
-  const { categorias, totais, meses } = resumirAno("2026", [
-    exemplo({ categoria: "essencial", valorCentavos: 100 }),
-    exemplo({ categoria: "não essencial", valorCentavos: 30 }),
-    exemplo({ valorCentavos: 7 }),
+test("separa os gastos por categoria e pelo que é essencial, e desconta do saldo só o que ficou guardado", () => {
+  const { divisao, gastosPorCategoria, totais, meses } = resumirAno("2026", [
+    exemplo({ categoria: "Lazer", valorCentavos: 30 }),
+    exemplo({ categoria: "Mercado", valorCentavos: 60 }),
+    exemplo({ categoria: "Mercado", valorCentavos: 40 }),
+    exemplo({ categoria: "Outros", valorCentavos: 7 }),
     exemplo({ tipo: "ganho", valorCentavos: 1000 }),
     exemplo({ tipo: "reserva", valorCentavos: 500 }),
     exemplo({ tipo: "retirada", valorCentavos: 200, data: "2026-04-01" }),
   ]);
 
-  expect(categorias).toEqual({ essencial: 100, naoEssencial: 30, semCategoria: 7 });
+  expect(divisao).toEqual({ essencial: 100, naoEssencial: 30, semDefinicao: 7 });
+  expect(gastosPorCategoria).toEqual([
+    { categoria: "Mercado", centavos: 100 },
+    { categoria: "Lazer", centavos: 30 },
+    { categoria: "Outros", centavos: 7 },
+  ]);
   expect(totais).toEqual({
     ganhosCentavos: 1000,
     gastosCentavos: 137,

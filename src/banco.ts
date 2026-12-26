@@ -130,6 +130,14 @@ const MIGRACOES: Migracao[] = [
     conteudo TEXT NOT NULL
   );
   CREATE INDEX objetivos_usuario ON objetivos (usuario_id);`,
+
+  // Categorias que cada pessoa corrigiu e o que ela considera essencial.
+  `CREATE TABLE regras (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    usuario_id TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
+    conteudo TEXT NOT NULL
+  );
+  CREATE INDEX regras_usuario ON regras (usuario_id);`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */

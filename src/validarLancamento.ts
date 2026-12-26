@@ -1,6 +1,7 @@
 import type { Cartao } from "./cartoes.ts";
 import { faturaDaCompra, faturaPossivel } from "./faturas.ts";
-import { CATEGORIAS, dataExiste, FORMAS_PAGAMENTO, type Lancamento } from "./lerLinha.ts";
+import { lerCategoria } from "./categorias.ts";
+import { dataExiste, FORMAS_PAGAMENTO, type Lancamento } from "./lerLinha.ts";
 import type { Objetivo } from "./reservas.ts";
 
 type Resultado = { ok: true; lancamento: Lancamento } | { ok: false; erro: string };
@@ -65,7 +66,8 @@ export function validarLancamento(
   if (typeof descricao !== "string" || descricao.trim() === "") {
     return { ok: false, erro: "Falta a descrição." };
   }
-  const categoriaCerta = CATEGORIAS.find((c) => c === categoria) ?? null;
+  // Um gasto sem categoria passa: quem chama escolhe pela descrição.
+  const categoriaCerta = lerCategoria(categoria);
   if (categoriaCerta === null && categoria !== null) {
     return { ok: false, erro: "Categoria desconhecida." };
   }

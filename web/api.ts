@@ -1,7 +1,8 @@
+import type { Categoria, Essenciais } from "../src/categorias.ts";
 import type { Cartao, DadosDoCartao } from "../src/cartoes.ts";
 import type { Convidado } from "../src/convidados.ts";
 import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
-import type { Categoria, Lancamento } from "../src/lerLinha.ts";
+import type { Lancamento } from "../src/lerLinha.ts";
 import type { DadosDoObjetivo, Objetivo } from "../src/reservas.ts";
 import type { ResumoDoAno } from "../src/resumo.ts";
 
@@ -36,10 +37,20 @@ export function corrigir(id: number, lancamento: Lancamento): Promise<Lancamento
   return chamar("PUT", `lancamentos/${id}`, lancamento);
 }
 
-/** Numa compra parcelada, vale para todas as parcelas. */
-export function mudarCategoria(id: number, categoria: Categoria | null): Promise<void> {
-  return chamar("PUT", `lancamentos/${id}/categoria`, { categoria });
+/** Devolve quantas compras com o mesmo nome ficaram em outra categoria. */
+export function mudarCategoria(
+  id: number,
+  categoria: Categoria,
+  todos = false,
+): Promise<{ outros: number }> {
+  return chamar("PUT", `lancamentos/${id}/categoria`, { categoria, todos });
 }
+
+export const categorias = {
+  listar: (): Promise<Essenciais> => chamar("GET", "categorias"),
+  definir: (categoria: Categoria, essencial: boolean | null): Promise<void> =>
+    chamar("PUT", "categorias", { categoria, essencial }),
+};
 
 export function excluir(id: number): Promise<void> {
   return chamar("DELETE", `lancamentos/${id}`);

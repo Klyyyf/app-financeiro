@@ -1,10 +1,12 @@
 import type { LancamentoSalvo } from "../src/lancamentos.ts";
-import { type Categoria, type FormaPagamento, normalizar } from "../src/lerLinha.ts";
+import type { Categoria } from "../src/categorias.ts";
+import type { FormaPagamento } from "../src/lerLinha.ts";
+import { normalizar } from "../src/texto.ts";
 
-/** Vazio não filtra. "nenhum" acha o que ficou sem preencher. */
+/** Vazio não filtra. "nenhum" acha o que ficou sem forma de pagamento. */
 export type Filtro = {
   texto: string;
-  categoria: Categoria | "nenhum" | "";
+  categoria: Categoria | "";
   pagamento: FormaPagamento | "nenhum" | "";
 };
 
@@ -17,10 +19,8 @@ export function contarFiltros({ texto, categoria, pagamento }: Filtro): number {
 export function filtrar(lancamentos: LancamentoSalvo[], filtro: Filtro): LancamentoSalvo[] {
   const texto = normalizar(filtro.texto.trim());
   return lancamentos.filter(({ tipo, descricao, categoria, formaPagamento }) => {
-    // Só gastos têm categoria, e reservas não têm forma de pagamento.
-    if (filtro.categoria && (tipo !== "gasto" || (categoria ?? "nenhum") !== filtro.categoria)) {
-      return false;
-    }
+    if (filtro.categoria && categoria !== filtro.categoria) return false;
+    // Reservas não têm forma de pagamento, e não é por falta de preencher.
     const temPagamento = tipo === "gasto" || tipo === "ganho";
     if (filtro.pagamento && (!temPagamento || (formaPagamento ?? "nenhum") !== filtro.pagamento)) {
       return false;

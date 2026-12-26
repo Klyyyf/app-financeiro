@@ -15,7 +15,7 @@
   --serie-gastos: light-dark(#2563eb, #3b82f6);
   --serie-essencial: light-dark(#7c3aed, #8b5cf6);
   --serie-nao-essencial: #d97706;
-  --serie-sem-categoria: light-dark(#7c8aa0, #6b7a92);
+  --serie-sem-definicao: light-dark(#7c8aa0, #6b7a92);
 
   --menu-embaixo: calc(4rem + env(safe-area-inset-bottom));
 
@@ -352,7 +352,7 @@ button[type="submit"]:hover,
   display: grid;
   grid-template:
     "descricao descricao valor valor" auto
-    "data categoria categoria acoes" auto / auto 1fr auto auto;
+    "data categoria categoria acoes" auto / auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0 0.3rem;
 }
@@ -376,32 +376,50 @@ button[type="submit"]:hover,
   text-align: right;
 }
 
-/* A área de toque é maior que a etiqueta que aparece. */
+/* O select fica invisível por cima da etiqueta e aumenta a área de toque. */
 .categoria {
+  position: relative;
+  display: grid;
+  align-items: center;
   justify-self: start;
-  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
   font-size: 0.75rem;
-  background: none;
-  border: 0;
 }
 
 .categoria span {
-  display: block;
   padding: 0.1rem 0.5rem;
+  overflow: hidden;
   border: 1px solid var(--borda);
   border-radius: 1rem;
   background: var(--realce);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.categoria.vazia span {
-  color: var(--suave);
-  background: none;
-  border-style: dashed;
+.categoria select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .categoria:hover span {
   border-color: var(--destaque);
+}
+
+.categoria:focus-within span {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.definicao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .item .acoes {
@@ -650,7 +668,8 @@ button[type="submit"]:hover,
   font-weight: 600;
 }
 
-.leitura small {
+.leitura small,
+.barras small {
   color: var(--suave);
   font-weight: 400;
 }
@@ -679,8 +698,8 @@ button[type="submit"]:hover,
   background: var(--serie-nao-essencial);
 }
 
-.serie-sem-categoria {
-  background: var(--serie-sem-categoria);
+.serie-sem-definicao {
+  background: var(--serie-sem-definicao);
 }
 
 .grafico {
@@ -1001,7 +1020,7 @@ button[type="submit"]:hover,
   }
 
   .item {
-    grid-template: "data descricao categoria valor acoes" auto / 6rem 1fr 7rem minmax(7rem, auto) auto;
+    grid-template: "data descricao categoria valor acoes" auto / 6rem 1fr 9rem minmax(7rem, auto) auto;
     gap: 1rem;
   }
 

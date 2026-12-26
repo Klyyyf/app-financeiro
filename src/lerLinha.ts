@@ -1,11 +1,9 @@
 import type { Cartao } from "./cartoes.ts";
+import { type Categoria, classificar, type Escolha } from "./categorias.ts";
 import { faturaDaCompra } from "./faturas.ts";
+import { normalizar } from "./texto.ts";
 
 export type FormaPagamento = "crédito" | "débito" | "pix" | "dinheiro" | "boleto" | "vale";
-
-export type Categoria = "essencial" | "não essencial";
-
-export const CATEGORIAS: readonly Categoria[] = ["essencial", "não essencial"];
 
 export type Lancamento = {
   /** Reserva é dinheiro guardado; retirada é o que sai da reserva. */
@@ -20,7 +18,7 @@ export type Lancamento = {
   /** Mês (AAAA-MM) em que a fatura vira. Null quando não há cartão. */
   fatura: string | null;
   parcela: { numero: number; total: number } | null;
-  /** Só em gastos. Null enquanto a pessoa não classificar. */
+  /** Só em gastos. O app escolhe pela descrição, e a pessoa pode trocar. */
   categoria: Categoria | null;
   /** Para que é o dinheiro guardado. Só em reservas e retiradas. */
   objetivoId: number | null;
@@ -58,8 +56,14 @@ const DIAS_ATRAS = new Map([
  * Transforma uma linha como "35 ifood ontem crédito" em um lançamento.
  * `hoje` (AAAA-MM-DD) vem de fora para que os testes não dependam do relógio.
  * O valor é o total da compra; quem divide em parcelas é parcelar().
+ * `escolhas` são as categorias que a pessoa já corrigiu.
  */
-export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): Resultado {
+export function lerLinha(
+  linha: string,
+  hoje: string,
+  cartoes: Cartao[] = [],
+  escolhas: Escolha[] = [],
+): Resultado {
   const partes = linha.trim().match(/^([+-]?)\s*(?:R\$)?\s*(\S+)\s*(.*)$/i);
   const valorCentavos = lerValor(partes?.[2] ?? "");
   if (valorCentavos === null) {
@@ -83,7 +87,6 @@ export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): R
   }
 
   const tipo = partes?.[1] === "+" ? "ganho" : "gasto";
-  const categoria = tipo === "gasto" ? retirarCategoria(palavras) : null;
   const formaPagamento = FORMAS.get(normalizar(palavras.findLast(ehForma) ?? "")) ?? null;
 
   // Fora do crédito, "2x" faz parte da descrição: "30 pizza 2x pix".
@@ -117,7 +120,7 @@ export function lerLinha(linha: string, hoje: string, cartoes: Cartao[] = []): R
       cartaoId: cartao?.id ?? null,
       fatura: cartao ? faturaDaCompra(data, cartao) : null,
       parcela: null,
-      categoria,
+      categoria: tipo === "gasto" ? classificar(descricao, escolhas) : null,
       objetivoId: null,
     },
     parcelas,
@@ -164,15 +167,6 @@ function lerReserva(
 
 function ehForma(palavra: string): boolean {
   return FORMAS.has(normalizar(palavra));
-}
-
-/** Tira "essencial" ou "não essencial" da lista. */
-function retirarCategoria(palavras: string[]): Categoria | null {
-  const indice = palavras.findLastIndex((p) => normalizar(p) === "essencial");
-  if (indice === -1) return null;
-  const negada = normalizar(palavras[indice - 1] ?? "") === "nao";
-  palavras.splice(negada ? indice - 1 : indice, negada ? 2 : 1);
-  return negada ? "não essencial" : "essencial";
 }
 
 export function ehReserva({ tipo }: Pick<Lancamento, "tipo">): boolean {
@@ -283,7 +277,7 @@ function retirarCartao(palavras: string[], posicao: number, cartoes: Cartao[]): 
 export function nomeConfunde(nome: string): boolean {
   return nome
     .split(" ")
-    .some((p) => ehForma(p) || pareceData(p) || pareceParcela(p) || normalizar(p) === "essencial");
+    .some((p) => ehForma(p) || pareceData(p) || pareceParcela(p));
 }
 
 /** Remove da lista a última palavra que atende à condição e a devolve. */
@@ -293,8 +287,4 @@ function retirarUltima(
 ): string | undefined {
   const indice = palavras.findLastIndex(condicao);
   return indice === -1 ? undefined : palavras.splice(indice, 1)[0];
-}
-
-export function normalizar(texto: string): string {
-  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }

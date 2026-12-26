@@ -1,6 +1,7 @@
 import type { Banco } from "./banco.ts";
 import { listarReservas } from "./lancamentos.ts";
-import { type Lancamento, NOME_MAXIMO, nomeConfunde, normalizar } from "./lerLinha.ts";
+import { type Lancamento, NOME_MAXIMO, nomeConfunde } from "./lerLinha.ts";
+import { normalizar } from "./texto.ts";
 
 export type DadosDoObjetivo = { nome: string; metaCentavos: number | null };
 

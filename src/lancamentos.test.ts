@@ -33,7 +33,7 @@ function exemplo(mudancas: Partial<Lancamento> = {}): Lancamento {
     cartaoId: null,
     fatura: null,
     parcela: null,
-    categoria: null,
+    categoria: "Restaurantes",
     objetivoId: null,
     ...mudancas,
   };
@@ -64,7 +64,7 @@ test("lista só o ano pedido", async () => {
 test("corrige só o lançamento indicado", async () => {
   const { id } = await salvar(banco, ANA, exemplo());
   const outro = await salvar(banco, ANA, exemplo({ descricao: "outro" }));
-  const novo = exemplo({ tipo: "ganho", valorCentavos: 9, descricao: "novo", formaPagamento: "pix" });
+  const novo = exemplo({ valorCentavos: 9, descricao: "novo", formaPagamento: "pix" });
 
   expect(await corrigir(banco, ANA, id, novo)).toEqual({ id, ...novo });
   expect(await listarDoMes(banco, ANA, "2026-12")).toEqual([outro, { id, ...novo }]);

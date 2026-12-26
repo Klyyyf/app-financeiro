@@ -20,7 +20,7 @@ test("lê a linha completa", () => {
     cartaoId: null,
     fatura: null,
     parcela: null,
-    categoria: null,
+    categoria: "Restaurantes",
     objetivoId: null,
   });
 });
@@ -188,29 +188,11 @@ describe("cartões e parcelas", () => {
   });
 });
 
-describe("categorias", () => {
-  test.each([
-    ["120 mercado essencial", "mercado", "essencial"],
-    ["60 cinema não essencial ontem", "cinema", "não essencial"],
-    ["60 cinema NAO ESSENCIAL pix", "cinema", "não essencial"],
-    ["60 cinema", "cinema", null],
-    // Só a última conta, então dá para escrever a palavra na descrição.
-    ["30 óleo essencial não essencial", "óleo essencial", "não essencial"],
-  ])("%s", (linha, descricao, categoria) => {
-    expect(ler(linha)).toMatchObject({ descricao, categoria });
-  });
-
-  test("não atrapalha o cartão nem as parcelas", () => {
-    const nubank: Cartao = { id: 1, nome: "nubank", diaVirada: 5, diaVencimento: null, principal: true };
-    expect(lerLinha("1200 tv 10x crédito essencial nubank", HOJE, [nubank])).toMatchObject({
-      parcelas: 10,
-      lancamento: { descricao: "tv", cartaoId: 1, categoria: "essencial" },
-    });
-  });
-
-  test("ganhos não têm categoria", () => {
-    expect(ler("+50 bônus essencial")).toMatchObject({ descricao: "bônus essencial", categoria: null });
-  });
+test("o gasto sai com a categoria da descrição, e o ganho sem nenhuma", () => {
+  expect(ler("35 uber ontem pix").categoria).toBe("Transporte");
+  expect(ler("+35 uber devolveu").categoria).toBeNull();
+  const escolhas = [{ texto: "uber", categoria: "Lazer" as const }];
+  expect(lerLinha("35 uber", HOJE, [], escolhas)).toMatchObject({ lancamento: { categoria: "Lazer" } });
 });
 
 describe("reservas", () => {
