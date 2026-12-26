@@ -16,3 +16,7 @@ dados/
 
 # Instruções do Claude: ficam só no PC
 CLAUDE.md
+
+# Configuração local: fica só no PC
+dev.env
+.env.exemplo
