@@ -12,6 +12,9 @@ test.each([
   ["#/perfil", { tela: "perfil" }],
   ["#/inicio/2026-13", { tela: "inicio" }],
   ["#/meses/2026-11", { tela: "meses" }],
+  ["#/estatisticas/2026", { tela: "estatisticas", periodo: "2026" }],
+  ["#/estatisticas/2026-11", { tela: "estatisticas", periodo: "2026-11" }],
+  ["#/estatisticas/2026-13", { tela: "estatisticas" }],
   ["#/perfil/2026", { tela: "perfil" }],
   ["#/nao-existe/2026", { tela: "inicio" }],
 ])("%j abre %j", (hash, rota) => {

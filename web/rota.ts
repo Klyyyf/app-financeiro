@@ -17,20 +17,21 @@ export type Tela = (typeof TELAS)[number];
 export type Rota = {
   tela: Tela;
   /**
-   * Mês (AAAA-MM) no início, ano (AAAA) em meses e estatísticas, cartão e fatura
-   * ("3/2027-01") em faturas. Vazio é o atual.
+   * Mês (AAAA-MM) no início, ano (AAAA) em meses, um dos dois em estatísticas,
+   * cartão e fatura ("3/2027-01") em faturas. Vazio é o atual.
    */
   periodo?: string;
 };
 
 const MES = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/;
 const ANO = /^(?!0000)\d{4}$/;
+const ANO_OU_MES = new RegExp(`${ANO.source}|${MES.source}`);
 const FATURA = /^\d{1,10}(\/(?!0000)\d{4}-(0[1-9]|1[0-2]))?$/;
 const PERIODOS: Partial<Record<Tela, RegExp>> = {
   inicio: MES,
   meses: ANO,
   faturas: FATURA,
-  estatisticas: ANO,
+  estatisticas: ANO_OU_MES,
 };
 
 /** Lê "#/meses/2026". Um endereço desconhecido leva ao início. */

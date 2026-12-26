@@ -11,6 +11,19 @@ export type Divisao = {
   semDefinicao: number;
 };
 
+/** O que a tela de estatísticas mostra, seja de um ano ou de um mês. */
+export type Estatisticas = {
+  totais: Totais;
+  divisao: Divisao;
+  /** Do maior para o menor. A forma é null nos gastos sem pagamento informado. */
+  gastosPorPagamento: { forma: Lancamento["formaPagamento"]; centavos: number }[];
+  gastosPorCategoria: { categoria: Categoria; centavos: number }[];
+  maioresGastos: LancamentoSalvo[];
+};
+
+export type EstatisticasDoMes = Estatisticas & { mes: string; quantidade: number };
+
+/** Um mês dentro do resumo do ano. */
 export type ResumoDoMes = {
   mes: string;
   quantidade: number;
@@ -18,16 +31,10 @@ export type ResumoDoMes = {
   divisao: Divisao;
 };
 
-export type ResumoDoAno = {
+export type ResumoDoAno = Estatisticas & {
   ano: string;
-  totais: Totais;
-  divisao: Divisao;
   /** Sempre doze, de janeiro a dezembro, mesmo sem lançamentos. */
   meses: ResumoDoMes[];
-  /** Do maior para o menor. A forma é null nos gastos sem pagamento informado. */
-  gastosPorPagamento: { forma: Lancamento["formaPagamento"]; centavos: number }[];
-  gastosPorCategoria: { categoria: Categoria; centavos: number }[];
-  maioresGastos: LancamentoSalvo[];
 };
 
 /** Resume os lançamentos de um ano (AAAA). */
@@ -42,13 +49,24 @@ export function resumirAno(
     return { mes, quantidade: doMes.length, totais: somar(doMes), divisao: dividir(doMes, essenciais) };
   });
 
+  return { ano, meses, ...calcular(lancamentos, essenciais) };
+}
+
+/** Resume os lançamentos de um mês (AAAA-MM). */
+export function resumirMes(
+  mes: string,
+  lancamentos: LancamentoSalvo[],
+  essenciais: Essenciais = ESSENCIAIS_PADRAO,
+): EstatisticasDoMes {
+  return { mes, quantidade: lancamentos.length, ...calcular(lancamentos, essenciais) };
+}
+
+function calcular(lancamentos: LancamentoSalvo[], essenciais: Essenciais): Estatisticas {
   const gastos = lancamentos.filter((l) => l.tipo === "gasto");
 
   return {
-    ano,
     totais: somar(lancamentos),
     divisao: dividir(lancamentos, essenciais),
-    meses,
     gastosPorPagamento: agrupar(gastos, (g) => g.formaPagamento).map(([forma, centavos]) => ({
       forma,
       centavos,

@@ -663,14 +663,14 @@ main:has(.ajuda) {
 
 /* Faturas */
 
-.cartoes {
+.opcoes {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
 
-.cartoes a,
+.opcoes a,
 .botao {
   display: inline-flex;
   align-items: center;
@@ -681,23 +681,23 @@ main:has(.ajuda) {
   text-decoration: none;
 }
 
-.cartoes a {
+.opcoes a {
   color: inherit;
   background: var(--painel);
 }
 
-.cartoes a:hover {
+.opcoes a:hover {
   border-color: var(--destaque);
 }
 
-.cartoes a[aria-current] {
+.opcoes a[aria-current] {
   color: var(--destaque);
   background: var(--realce);
   border-color: var(--destaque);
   font-weight: 600;
 }
 
-.cartoes .gerenciar {
+.opcoes .gerenciar {
   margin-left: auto;
   color: var(--destaque);
   background: none;
@@ -921,6 +921,20 @@ main:has(.ajuda) {
 
 .rotulo span {
   display: none;
+}
+
+/* Uma barra só, dividida entre as partes. */
+.faixa {
+  display: flex;
+  gap: 2px;
+  height: 1rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+}
+
+.faixa span {
+  flex-basis: 0;
+  min-width: 3px;
 }
 
 .barras,

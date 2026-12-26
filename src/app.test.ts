@@ -586,6 +586,21 @@ describe("resumo do ano", () => {
     expect(daBia.corpo.maioresGastos).toEqual([]);
   });
 
+  test("resume um mês só, de quem pediu", async () => {
+    await chamar("POST", "", { linha: "35 ifood ontem crédito", fuso: FUSO });
+    await chamar("POST", "", { linha: "50 mercado 10/11", fuso: FUSO });
+    await chamar("POST", "", { linha: "9 pão", fuso: FUSO }, cookieDaBia);
+
+    expect((await resumo("/2026-12")).corpo).toMatchObject({
+      mes: "2026-12",
+      quantidade: 1,
+      totais: { gastosCentavos: 3500 },
+      gastosPorCategoria: [{ categoria: "Restaurantes", centavos: 3500 }],
+    });
+    expect((await resumo("/2026-13")).status).toBe(400);
+    expect((await resumo("/2026-12", "")).status).toBe(401);
+  });
+
   test.each(["", "?ano=26", "?ano=0000", "?ano=2026-01", "?ano=2026&ano=2025"])(
     "recusa %j",
     async (busca) => {

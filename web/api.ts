@@ -4,7 +4,7 @@ import type { Convidado } from "../src/convidados.ts";
 import type { LancamentoSalvo, Totais } from "../src/lancamentos.ts";
 import type { Lancamento } from "../src/lerLinha.ts";
 import type { DadosDoObjetivo, Objetivo } from "../src/reservas.ts";
-import type { ResumoDoAno } from "../src/resumo.ts";
+import type { EstatisticasDoMes, ResumoDoAno } from "../src/resumo.ts";
 import type { Notificacoes } from "../src/rotasNotificacoes.ts";
 
 export type DadosDoMes = {
@@ -21,6 +21,10 @@ export function listarMes(mes: string): Promise<DadosDoMes> {
 
 export function buscarResumo(ano: string): Promise<ResumoDoAno> {
   return chamar("GET", `resumo?ano=${ano}`);
+}
+
+export function buscarResumoDoMes(mes: string): Promise<EstatisticasDoMes> {
+  return chamar("GET", `resumo/${mes}`);
 }
 
 /** A chave é "cartão/fatura", como "3/2027-01". */
