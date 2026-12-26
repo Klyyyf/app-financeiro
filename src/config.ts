@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 const RAIZ = join(import.meta.dirname, "..");
 
@@ -6,9 +6,8 @@ export type Config = {
   porta: number;
   /** Endereço que se abre no navegador. */
   url: string;
-  /** Endereço do servidor PostgreSQL. Sem ele, o banco fica na pasta local. */
+  /** Endereço do PostgreSQL. Só a Vercel usa; o servidor do PC ignora. */
   urlBanco: string | undefined;
-  pastaBanco: string;
   tela: string;
   segredo: string;
   /** Cifra os lançamentos no banco. Se for perdida, eles não abrem mais. */
@@ -26,7 +25,6 @@ const OBRIGATORIAS = [
   "GOOGLE_CLIENT_SECRET",
 ];
 
-/** Sem variáveis de ambiente, vale o uso diário. O dev.env muda para testes. */
 export function lerConfig(env: NodeJS.ProcessEnv): Config {
   const { BETTER_AUTH_SECRET, CHAVE_DADOS, EMAIL_DONO, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = env;
   if (
@@ -47,9 +45,7 @@ export function lerConfig(env: NodeJS.ProcessEnv): Config {
   return {
     porta,
     url: env.URL_APP ?? padrao,
-    // Vazio conta como ausente: é assim que o dev.env volta ao banco local.
     urlBanco: env.DATABASE_URL || undefined,
-    pastaBanco: resolve(RAIZ, env.BANCO ?? "dados/diario"),
     tela: join(RAIZ, "dist"),
     segredo: BETTER_AUTH_SECRET,
     chaveDados: CHAVE_DADOS,
