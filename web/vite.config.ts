@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     // Em desenvolvimento, repassa a API ao Express e evita configurar CORS.
-    proxy: { "/api": "http://127.0.0.1:3000" },
+    proxy: { "/api": "http://127.0.0.1:3211" },
     // Não deixa o Vite servir o resto do projeto, como a pasta dados/.
     fs: { allow: [".", "../src", "../node_modules"] },
   },
