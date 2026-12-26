@@ -107,6 +107,17 @@ const MIGRACOES: Migracao[] = [
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email TEXT NOT NULL UNIQUE CHECK (email = lower(email))
   )`,
+
+  // Nome e dias do cartão vão cifrados em "conteudo". A coluna "compra" junta
+  // as parcelas de uma mesma compra, e é nula quando não há parcelas.
+  `CREATE TABLE cartoes (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    usuario_id TEXT NOT NULL REFERENCES "user" ("id") ON DELETE CASCADE,
+    principal BOOLEAN NOT NULL DEFAULT false,
+    conteudo TEXT NOT NULL
+  );
+  CREATE INDEX cartoes_usuario ON cartoes (usuario_id);
+  ALTER TABLE lancamentos ADD COLUMN compra UUID;`,
 ];
 
 /** Conecta a um servidor PostgreSQL, como o que ficará na nuvem. */

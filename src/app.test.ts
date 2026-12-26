@@ -82,6 +82,9 @@ const IFOOD = {
   descricao: "ifood",
   data: "2026-12-22",
   formaPagamento: "crédito",
+  cartaoId: null,
+  fatura: null,
+  parcela: null,
 };
 
 test("cria um lançamento a partir da linha", async () => {
@@ -481,5 +484,172 @@ describe("resumo do ano", () => {
 
   test("sem sessão, não responde", async () => {
     expect((await resumo("?ano=2026", "")).status).toBe(401);
+  });
+});
+
+describe("cartões e faturas", () => {
+  const NUBANK = {
+    nome: "Nubank",
+    diaVirada: 5,
+    diaVencimento: 12,
+  };
+  const cartoes = (metodo: string, caminho = "", corpo?: unknown, cookie = cookieDaAna) =>
+    chamar(metodo, caminho, corpo, cookie, "cartoes");
+  const fatura = async (cartao: number, mes: string, cookie = cookieDaAna) =>
+    (await chamar("GET", `/${cartao}/${mes}`, undefined, cookie, "faturas")).corpo;
+  const lancar = async (linha: string, cookie = cookieDaAna) =>
+    (await chamar("POST", "", { linha, fuso: FUSO }, cookie)).corpo;
+  const descricoes = (corpo: { lancamentos: { descricao: string }[] }) =>
+    corpo.lancamentos.map((l) => l.descricao);
+
+  beforeEach(() => banco.executar("TRUNCATE cartoes RESTART IDENTITY"));
+
+  test("cadastra, edita, troca o principal e exclui", async () => {
+    expect((await cartoes("POST", "", NUBANK)).status).toBe(201);
+    await cartoes("POST", "", { ...NUBANK, nome: " Itaú ", diaVencimento: null });
+    expect((await cartoes("GET")).corpo).toEqual([
+      { id: 1, principal: true, ...NUBANK },
+      { id: 2, principal: false, ...NUBANK, nome: "Itaú", diaVencimento: null },
+    ]);
+
+    const mudado = { ...NUBANK, nome: "Itaú", diaVirada: 20 };
+    expect((await cartoes("PUT", "/2", { ...mudado, principal: true })).status).toBe(200);
+    expect((await cartoes("GET")).corpo).toEqual([
+      { id: 1, principal: false, ...NUBANK },
+      { id: 2, principal: true, ...mudado },
+    ]);
+
+    // Sem o principal, o que sobra assume.
+    expect((await cartoes("DELETE", "/2")).status).toBe(204);
+    expect((await cartoes("GET")).corpo).toMatchObject([{ id: 1, principal: true }]);
+  });
+
+  test.each([
+    ["nome vazio", { nome: " " }],
+    ["nome longo", { nome: "a".repeat(31) }],
+    ["nome com forma de pagamento", { nome: "Vale alimentação" }],
+    ["nome com parcelas", { nome: "loja 10x" }],
+    ["nome repetido", { nome: "NUBANK" }],
+    ["virada", { diaVirada: 32 }],
+    ["virada quebrada", { diaVirada: 1.5 }],
+    ["vencimento", { diaVencimento: 0 }],
+  ])("recusa %s inválido", async (_nome, mudanca) => {
+    await cartoes("POST", "", NUBANK);
+    expect((await cartoes("POST", "", { ...NUBANK, nome: "outro", ...mudanca })).status).toBe(400);
+    expect((await cartoes("GET")).corpo).toHaveLength(1);
+  });
+
+  test("a compra vai para a fatura certa do cartão citado", async () => {
+    await cartoes("POST", "", NUBANK);
+    await cartoes("POST", "", { ...NUBANK, nome: "Itaú", diaVirada: 28 });
+    await lancar("10 antes 4/12 crédito nubank");
+    await lancar("20 depois 5/12 crédito nubank");
+    await lancar("+5 estorno 6/12 crédito nubank");
+    await lancar("40 outro 5/12 crédito itaú");
+    await lancar("80 sem cartão 5/12 pix");
+
+    expect(descricoes(await fatura(1, "2026-12"))).toEqual(["antes"]);
+    const janeiro = await fatura(1, "2027-01");
+    expect(descricoes(janeiro)).toEqual(["estorno", "depois"]);
+    expect(janeiro.totalCentavos).toBe(1500);
+    expect(descricoes(await fatura(2, "2026-12"))).toEqual(["outro"]);
+    expect(await fatura(2, "2027-02")).toEqual({ totalCentavos: 0, lancamentos: [] });
+  });
+
+  test("parcelas ficam uma em cada mês e fatura, e são excluídas juntas", async () => {
+    await cartoes("POST", "", NUBANK);
+    await lancar("7 café 20/12 crédito");
+    const primeira = await lancar("100 tênis 3x 20/12 crédito");
+    expect(primeira).toMatchObject({ valorCentavos: 3334, fatura: "2027-01" });
+
+    for (const [mes, valor] of [["2027-02", 3333], ["2027-03", 3333]] as const) {
+      expect((await fatura(1, mes)).totalCentavos).toBe(valor);
+    }
+    const doMes = (await chamar("GET", "?mes=2027-01")).corpo.lancamentos;
+    expect(doMes).toMatchObject([{ data: "2027-01-20", parcela: { numero: 2, total: 3 } }]);
+
+    expect((await chamar("DELETE", `/${doMes[0].id}`)).status).toBe(204);
+    expect(descricoes(await fatura(1, "2027-01"))).toEqual(["café"]);
+    expect((await fatura(1, "2027-03")).lancamentos).toEqual([]);
+  });
+
+  test("corrige a fatura e o cartão, sem perder o número da parcela", async () => {
+    await cartoes("POST", "", NUBANK);
+    const { id, ...compra } = await lancar("100 tênis 2x 20/12 crédito");
+
+    const mudada = { ...compra, fatura: "2026-12", parcela: { numero: 9, total: 9 } };
+    expect((await chamar("PUT", `/${id}`, mudada)).corpo).toEqual({
+      id,
+      ...compra,
+      fatura: "2026-12",
+    });
+    expect((await fatura(1, "2026-12")).lancamentos).toHaveLength(1);
+
+    // Fora do crédito, o cartão sai.
+    const noPix = await chamar("PUT", `/${id}`, { ...compra, formaPagamento: "pix" });
+    expect(noPix.corpo).toMatchObject({ cartaoId: null, fatura: null });
+  });
+
+  test("mudar o cartão não mexe nas compras já feitas", async () => {
+    await cartoes("POST", "", NUBANK);
+    await lancar("10 café 10/12 crédito");
+    await cartoes("PUT", "/1", { ...NUBANK, diaVirada: 20 });
+    expect(descricoes(await fatura(1, "2027-01"))).toEqual(["café"]);
+  });
+
+  test("excluir o cartão mantém as compras no mês", async () => {
+    await cartoes("POST", "", NUBANK);
+    await lancar("10 café 10/12 crédito");
+    await cartoes("DELETE", "/1");
+    expect(descricoes((await chamar("GET", "?mes=2026-12")).corpo)).toEqual(["café"]);
+  });
+
+  test.each(["2026-10", "2027-03", "2026-13", 5])("recusa a fatura %j", async (outra) => {
+    await cartoes("POST", "", NUBANK);
+    const { id, ...compra } = await lancar("10 café 10/12 crédito");
+    expect((await chamar("PUT", `/${id}`, { ...compra, fatura: outra })).status).toBe(400);
+  });
+
+  test.each(["/1/2026-13", "/abc/2026-12", "/0/2026-12"])("fatura %s é inválida", async (caminho) => {
+    expect((await chamar("GET", caminho, undefined, cookieDaAna, "faturas")).status).toBe(400);
+  });
+
+  test("um usuário não vê, usa nem muda o cartão do outro", async () => {
+    await cartoes("POST", "", NUBANK);
+    await lancar("10 café 10/12 crédito");
+
+    expect((await cartoes("GET", "", undefined, cookieDaBia)).corpo).toEqual([]);
+    expect((await cartoes("PUT", "/1", NUBANK, cookieDaBia)).status).toBe(404);
+    expect((await cartoes("DELETE", "/1", undefined, cookieDaBia)).status).toBe(404);
+    expect((await fatura(1, "2027-01", cookieDaBia)).lancamentos).toEqual([]);
+
+    const daBia = await lancar("10 chá 10/12 crédito nubank", cookieDaBia);
+    expect(daBia).toMatchObject({ descricao: "chá nubank", cartaoId: null });
+    const { id, ...compra } = daBia;
+    const roubo = { ...compra, cartaoId: 1, fatura: "2027-01" };
+    expect((await chamar("PUT", `/${id}`, roubo, cookieDaBia)).status).toBe(400);
+    expect((await cartoes("GET")).corpo).toHaveLength(1);
+  });
+
+  test("tornar um cartão principal não muda os de outra pessoa", async () => {
+    await cartoes("POST", "", NUBANK);
+    await cartoes("POST", "", { ...NUBANK, nome: "Itaú", principal: true });
+    await cartoes("POST", "", { ...NUBANK, principal: true }, cookieDaBia);
+    expect((await cartoes("GET")).corpo).toMatchObject([{ principal: false }, { principal: true }]);
+  });
+
+  test("sem sessão, nada responde", async () => {
+    expect((await cartoes("GET", "", undefined, "")).status).toBe(401);
+    expect((await chamar("GET", "/1/2026-12", undefined, "", "faturas")).status).toBe(401);
+  });
+
+  test("o banco não guarda nada do cartão que dê para ler", async () => {
+    await cartoes("POST", "", NUBANK);
+    await lancar("100 tênis 2x crédito");
+    const linhas = JSON.stringify([
+      await banco.consultar("SELECT * FROM cartoes"),
+      await banco.consultar("SELECT * FROM lancamentos"),
+    ]);
+    expect(linhas).not.toMatch(/nubank|virada|2027-01"|tênis/i);
   });
 });

@@ -30,6 +30,9 @@ function exemplo(mudancas: Partial<Lancamento> = {}): Lancamento {
     descricao: "ifood",
     data: "2026-12-22",
     formaPagamento: null,
+    cartaoId: null,
+    fatura: null,
+    parcela: null,
     ...mudancas,
   };
 }
@@ -61,7 +64,7 @@ test("corrige só o lançamento indicado", async () => {
   const outro = await salvar(banco, ANA, exemplo({ descricao: "outro" }));
   const novo = exemplo({ tipo: "ganho", valorCentavos: 9, descricao: "novo", formaPagamento: "pix" });
 
-  expect(await corrigir(banco, ANA, id, novo)).toBe(true);
+  expect(await corrigir(banco, ANA, id, novo)).toEqual({ id, ...novo });
   expect(await listarDoMes(banco, ANA, "2026-12")).toEqual([outro, { id, ...novo }]);
 });
 
@@ -74,7 +77,7 @@ test("exclui só o lançamento indicado", async () => {
 });
 
 test("corrigir e excluir avisam quando o lançamento não existe", async () => {
-  expect(await corrigir(banco, ANA, 123, exemplo())).toBe(false);
+  expect(await corrigir(banco, ANA, 123, exemplo())).toBeNull();
   expect(await excluir(banco, ANA, 123)).toBe(false);
 });
 
@@ -129,7 +132,7 @@ describe("outro usuário", () => {
   test("não corrige nem exclui lançamentos alheios", async () => {
     const salvo = await salvar(banco, ANA, exemplo());
 
-    expect(await corrigir(banco, BIA, salvo.id, exemplo({ descricao: "invadido" }))).toBe(false);
+    expect(await corrigir(banco, BIA, salvo.id, exemplo({ descricao: "invadido" }))).toBeNull();
     expect(await excluir(banco, BIA, salvo.id)).toBe(false);
     expect(await listarDoMes(banco, ANA, "2026-12")).toEqual([salvo]);
   });
@@ -143,4 +146,15 @@ test("excluir o usuário exclui os lançamentos dele, e só os dele", async () =
 
   expect(await listarDoMes(banco, ANA, "2026-12")).toEqual([]);
   expect(await listarDoMes(banco, BIA, "2026-12")).toEqual([daBia]);
+});
+
+test("lê lançamentos gravados antes de existirem cartões", async () => {
+  const antigo = { valorCentavos: 3500, descricao: "ifood", formaPagamento: "crédito" };
+  await banco.consultar(
+    "INSERT INTO lancamentos (usuario_id, tipo, data, conteudo) VALUES ($1, 'gasto', '2026-12-22', $2)",
+    [ANA, CIFRA.cifrar(JSON.stringify(antigo), ANA)],
+  );
+  expect(await listarDoMes(banco, ANA, "2026-12")).toEqual([
+    { id: 1, ...exemplo({ formaPagamento: "crédito" }) },
+  ]);
 });

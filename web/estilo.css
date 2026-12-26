@@ -179,6 +179,7 @@ button[type="submit"]:hover,
   color: var(--positivo);
 }
 
+.gasto,
 .negativo {
   color: var(--alerta);
 }
@@ -264,7 +265,7 @@ button[type="submit"]:hover,
   justify-content: center;
   gap: 0.1rem;
   color: var(--suave);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   text-decoration: none;
   border-radius: 0.6rem;
 }
@@ -387,7 +388,7 @@ button[type="submit"]:hover,
 
 .correcao {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   align-items: end;
 }
@@ -401,6 +402,7 @@ button[type="submit"]:hover,
 .correcao select {
   display: block;
   width: 100%;
+  padding-inline: 0.6rem;
   color: var(--texto);
   font-size: 1rem;
 }
@@ -410,9 +412,68 @@ button[type="submit"]:hover,
   grid-column: span 2;
 }
 
-.correcao .erro {
+.correcao .erro,
+.correcao .inteira {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+.correcao .marcar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  color: var(--texto);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* Faturas */
+
+.cartoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cartoes a,
+.botao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--borda);
+  border-radius: 0.6rem;
+  text-decoration: none;
+}
+
+.cartoes a {
+  color: inherit;
+  background: var(--painel);
+}
+
+.cartoes a:hover {
+  border-color: var(--destaque);
+}
+
+.cartoes a[aria-current] {
+  color: var(--destaque);
+  background: var(--realce);
+  border-color: var(--destaque);
+  font-weight: 600;
+}
+
+.cartoes .gerenciar {
+  margin-left: auto;
+  color: var(--destaque);
+  background: none;
+  border-color: transparent;
+}
+
+.descricao .dias {
+  margin-left: 0;
 }
 
 /* Meses */
@@ -663,7 +724,9 @@ button[type="submit"]:hover,
   cursor: pointer;
 }
 
-.temas input {
+.temas input,
+.correcao .marcar input {
+  flex: none;
   width: 1.2rem;
   min-height: 1.2rem;
   margin: 0;
@@ -818,7 +881,7 @@ button[type="submit"]:hover,
   }
 
   .correcao {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .meses a {

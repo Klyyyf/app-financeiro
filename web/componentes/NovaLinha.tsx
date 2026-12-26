@@ -1,13 +1,16 @@
 import { type SyntheticEvent, useState } from "react";
+import type { Cartao } from "../../src/cartoes.ts";
+import { dataDaVirada } from "../../src/faturas.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { criar, mensagemDe } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 
 type Props = {
+  cartoes: Cartao[];
   onSalvar: (salvo: LancamentoSalvo) => void;
 };
 
-export function NovaLinha({ onSalvar }: Props) {
+export function NovaLinha({ cartoes, onSalvar }: Props) {
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -51,15 +54,24 @@ export function NovaLinha({ onSalvar }: Props) {
         <button type="submit">Salvar</button>
       </div>
       <p id="linha-retorno" className={erro ? "erro" : "dica"} aria-live="polite">
-        {erro ?? (ultimo ? resumo(ultimo) : "Para um ganho, comece com +. Exemplo: +3000 salário")}
+        {erro ?? (ultimo ? resumo(ultimo, cartoes) : "Para um ganho, comece com +. Exemplo: +3000 salário")}
       </p>
     </form>
   );
 }
 
 /** Mostra como a linha foi entendida, para um engano aparecer na hora. */
-function resumo(l: LancamentoSalvo): string {
-  const partes = [l.descricao, formatarCentavos(l.valorCentavos), formatarData(l.data)];
+function resumo(l: LancamentoSalvo, cartoes: Cartao[]): string {
+  const valor = formatarCentavos(l.valorCentavos);
+  const partes = [
+    l.descricao,
+    l.parcela ? `${l.parcela.total}x de ${valor}` : valor,
+    formatarData(l.data),
+  ];
   if (l.formaPagamento) partes.push(l.formaPagamento);
+  const cartao = cartoes.find((c) => c.id === l.cartaoId);
+  if (cartao && l.fatura) {
+    partes.push(cartao.nome, `fatura que vira em ${formatarData(dataDaVirada(l.fatura, cartao))}`);
+  }
   return `${l.tipo === "ganho" ? "Ganho" : "Gasto"} salvo: ${partes.join(", ")}`;
 }

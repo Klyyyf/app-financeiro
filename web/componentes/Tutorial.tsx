@@ -1,7 +1,19 @@
 import { useState } from "react";
+import type { Cartao } from "../../src/cartoes.ts";
 import { dataDeHoje } from "../../src/dataDeHoje.ts";
+import { dataDaVirada } from "../../src/faturas.ts";
 import { lerLinha } from "../../src/lerLinha.ts";
+import { parcelar } from "../../src/parcelar.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
+
+/** Cartão de mentira, para o exemplo funcionar antes de a pessoa cadastrar um. */
+const CARTAO_DE_EXEMPLO: Cartao = {
+  id: 1,
+  nome: "nubank",
+  diaVirada: 5,
+  diaVencimento: 12,
+  principal: true,
+};
 
 const PASSOS = [
   {
@@ -14,6 +26,13 @@ const PASSOS = [
     texto:
       "Sem data, vale hoje. Use ontem, anteontem ou 15/12. Para o pagamento, escreva crédito, débito, pix, dinheiro, boleto ou vale.",
     exemplo: "120 mercado ontem crédito",
+  },
+  {
+    titulo: "Parcelas e cartões",
+    texto:
+      "Escreva o valor total e o número de parcelas, como 10x. Sem isso, vale 1x. Em Faturas, cadastre seus cartões e escreva o nome depois de crédito. Neste exemplo, a fatura do nubank vira no dia 5.",
+    exemplo: "1200 notebook 10x crédito nubank",
+    cartoes: [CARTAO_DE_EXEMPLO],
   },
   {
     titulo: "Ganhos começam com +",
@@ -49,7 +68,7 @@ export function Tutorial({ textoFinal, onTerminar, erro }: Props) {
         <p>{passo.texto}</p>
       </div>
       {/* A key recria o campo a cada passo, já com o novo exemplo. */}
-      {passo.exemplo && <Experimento key={indice} exemplo={passo.exemplo} />}
+      {passo.exemplo && <Experimento key={indice} exemplo={passo.exemplo} cartoes={passo.cartoes} />}
       <div className="acoes">
         {indice > 0 && (
           <button type="button" onClick={() => setIndice(indice - 1)}>
@@ -79,9 +98,11 @@ export function Tutorial({ textoFinal, onTerminar, erro }: Props) {
 }
 
 /** Usa a mesma leitura do servidor, então mostra o resultado real sem salvar. */
-function Experimento({ exemplo }: { exemplo: string }) {
+function Experimento({ exemplo, cartoes }: { exemplo: string; cartoes?: Cartao[] }) {
   const [linha, setLinha] = useState(exemplo);
-  const resultado = lerLinha(linha, dataDeHoje());
+  const resultado = lerLinha(linha, dataDeHoje(), cartoes);
+  const parcelas = resultado.ok ? parcelar(resultado.lancamento, resultado.parcelas) : [];
+  const cartao = cartoes?.find((c) => resultado.ok && c.id === resultado.lancamento.cartaoId);
 
   return (
     <div className="experimento">
@@ -111,6 +132,23 @@ function Experimento({ exemplo }: { exemplo: string }) {
             <dt>Pagamento</dt>
             <dd>{resultado.lancamento.formaPagamento ?? "não informado"}</dd>
           </div>
+          {parcelas.length > 1 && (
+            <div>
+              <dt>Parcelas</dt>
+              <dd>
+                {parcelas.length}x de {formatarCentavos(parcelas[1]!.valorCentavos)}
+              </dd>
+            </div>
+          )}
+          {cartao && resultado.lancamento.fatura && (
+            <div>
+              <dt>Fatura</dt>
+              <dd>
+                {cartao.nome}, vira em{" "}
+                {formatarData(dataDaVirada(resultado.lancamento.fatura, cartao))}
+              </dd>
+            </div>
+          )}
         </dl>
       ) : (
         <p className="erro">{resultado.erro}</p>

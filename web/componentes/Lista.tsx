@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Cartao } from "../../src/cartoes.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { excluir, mensagemDe } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
@@ -7,30 +8,47 @@ import { Icone } from "./Icone.tsx";
 
 type Props = {
   lancamentos: LancamentoSalvo[];
+  cartoes: Cartao[];
+  vazio?: string;
   onMudar: () => void;
 };
 
-export function Lista({ lancamentos, onMudar }: Props) {
+export function Lista({
+  lancamentos,
+  cartoes,
+  vazio = "Nenhum lançamento neste mês.",
+  onMudar,
+}: Props) {
   if (lancamentos.length === 0) {
-    return <p className="painel vazio">Nenhum lançamento neste mês.</p>;
+    return <p className="painel vazio">{vazio}</p>;
   }
   return (
     <ul className="lista painel">
       {lancamentos.map((lancamento) => (
-        <Item key={lancamento.id} lancamento={lancamento} onMudar={onMudar} />
+        <Item key={lancamento.id} lancamento={lancamento} cartoes={cartoes} onMudar={onMudar} />
       ))}
     </ul>
   );
 }
 
-function Item({ lancamento, onMudar }: { lancamento: LancamentoSalvo; onMudar: () => void }) {
+type ItemProps = { lancamento: LancamentoSalvo; cartoes: Cartao[]; onMudar: () => void };
+
+function Item({ lancamento, cartoes, onMudar }: ItemProps) {
   const [corrigindo, setCorrigindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const { id, tipo, valorCentavos, descricao, data, formaPagamento } = lancamento;
+  const { id, tipo, valorCentavos, descricao, data, formaPagamento, cartaoId, parcela } = lancamento;
   const valor = formatarCentavos(valorCentavos);
+  const detalhes = [
+    formaPagamento,
+    cartoes.find((c) => c.id === cartaoId)?.nome,
+    parcela && `${parcela.numero}/${parcela.total}`,
+  ].filter(Boolean);
 
   async function confirmarExclusao() {
-    if (!window.confirm(`Excluir "${descricao}", de ${valor}?`)) return;
+    const aviso = parcela
+      ? `Excluir "${descricao}" inteiro, com as ${parcela.total} parcelas?`
+      : `Excluir "${descricao}", de ${valor}?`;
+    if (!window.confirm(aviso)) return;
     try {
       await excluir(id);
       onMudar();
@@ -44,6 +62,7 @@ function Item({ lancamento, onMudar }: { lancamento: LancamentoSalvo; onMudar: (
       <li>
         <Correcao
           lancamento={lancamento}
+          cartoes={cartoes}
           onCancelar={() => setCorrigindo(false)}
           onSalvar={() => {
             setCorrigindo(false);
@@ -60,9 +79,9 @@ function Item({ lancamento, onMudar }: { lancamento: LancamentoSalvo; onMudar: (
         <time dateTime={data}>{formatarData(data)}</time>
         <span className="descricao">
           {descricao}{" "}
-          {formaPagamento && <small>{formaPagamento}</small>}
+          {detalhes.length > 0 && <small>{detalhes.join(" · ")}</small>}
         </span>
-        <span className={tipo === "ganho" ? "valor ganho" : "valor"}>
+        <span className={tipo === "ganho" ? "valor ganho" : "valor gasto"}>
           {tipo === "ganho" ? "+" : "−"} {valor}
         </span>
         <span className="acoes">

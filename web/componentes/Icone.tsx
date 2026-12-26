@@ -2,6 +2,7 @@
 const TRACOS = {
   inicio: "M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6",
   meses: "M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8",
+  faturas: "M3 6h18v12.5H3zM3 10.5h18M6.5 15h4",
   estatisticas: "M4 20h16M7 20v-7M12 20V5M17 20v-10",
   perfil: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0",
   anterior: "m14.5 6-6 6 6 6",

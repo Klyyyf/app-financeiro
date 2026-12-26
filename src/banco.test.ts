@@ -29,6 +29,9 @@ test("cria a pasta, mantém os lançamentos ao reabrir e recusa outra chave ou v
     descricao: "ifood",
     data: "2026-12-22",
     formaPagamento: "crédito",
+    cartaoId: null,
+    fatura: null,
+    parcela: null,
   });
   await primeiro.fechar();
 
@@ -60,8 +63,8 @@ test("a migração cifra os lançamentos antigos sem perder nenhum", async () =>
   await criarUsuario(banco, "ana");
   // Volta a tabela ao formato anterior à cifra, com lançamentos legíveis.
   await banco.executar(`
-    DROP TABLE conferencia_chave, "rateLimit", convidados;
-    ALTER TABLE lancamentos DROP COLUMN conteudo,
+    DROP TABLE conferencia_chave, "rateLimit", convidados, cartoes;
+    ALTER TABLE lancamentos DROP COLUMN conteudo, DROP COLUMN compra,
       ADD COLUMN valor_centavos BIGINT, ADD COLUMN descricao TEXT, ADD COLUMN forma_pagamento TEXT;
     INSERT INTO lancamentos (tipo, data, usuario_id, valor_centavos, descricao, forma_pagamento)
       VALUES ('gasto', '2026-12-01', 'ana', 3590, 'pão d''água', 'pix'),
