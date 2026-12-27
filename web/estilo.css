@@ -5,6 +5,8 @@
   --texto: light-dark(#0f172a, #f1f5f9);
   --suave: light-dark(#526077, #a3b0c4);
   --borda: light-dark(#d9e0ea, #2b3750);
+  /* Mais forte que a dos quadros, para dar para ver onde escrever (3:1). */
+  --borda-campo: light-dark(#7a879e, #66779c);
   --destaque: light-dark(#1e40af, #8ab4ff);
   --sobre-destaque: light-dark(#ffffff, #0b1a3a);
   --realce: light-dark(#e6edfb, #22304d);
@@ -74,6 +76,11 @@ button {
   border: 1px solid var(--borda);
   border-radius: 0.6rem;
   background: var(--painel);
+}
+
+input,
+select {
+  border-color: var(--borda-campo);
 }
 
 button {
@@ -166,6 +173,33 @@ button[type="submit"]:hover,
 
 .conteudo[inert] {
   opacity: 0.5;
+}
+
+/* Só aparece se a resposta demorar, para não piscar. */
+.carregando {
+  animation:
+    surgir 200ms 150ms both,
+    pulsar 1.6s 350ms ease-in-out infinite;
+}
+
+.carregando .painel {
+  height: 8rem;
+}
+
+.carregando .painel:last-child {
+  height: 14rem;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.5;
+  }
 }
 
 .erro {
@@ -292,7 +326,7 @@ button[type="submit"]:hover,
 }
 
 .topo > p {
-  margin: 0;
+  margin: 0 auto 0 0;
   font-size: 1.25rem;
   font-weight: 700;
 }
@@ -380,25 +414,27 @@ button[type="submit"]:hover,
 }
 
 .ajuda {
-  position: fixed;
-  right: 1rem;
-  bottom: calc(var(--menu-embaixo) + 1rem);
   display: grid;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
-  color: var(--sobre-destaque);
-  font-size: 1.4rem;
-  font-weight: 700;
+  width: 2.75rem;
+  height: 2.75rem;
   text-decoration: none;
-  background: var(--destaque);
-  border-radius: 50%;
-  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 30%);
 }
 
-/* Espaço para o botão não cobrir o último item da lista. */
-main:has(.ajuda) {
-  padding-bottom: 5.5rem;
+.ajuda span {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--suave);
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.ajuda:hover span {
+  color: var(--texto);
 }
 
 /* Início */
@@ -421,14 +457,19 @@ main:has(.ajuda) {
   text-transform: uppercase;
 }
 
+/* Ganhos, gastos e reservado dividem uma linha; valores grandes passam para a de baixo. */
 .totais {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.totais > div {
+  flex: 1 0 auto;
 }
 
 .totais .saldo {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 .totais dt {
@@ -437,9 +478,10 @@ main:has(.ajuda) {
 
 .totais dd {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
 
 .totais .saldo dd {
@@ -453,6 +495,17 @@ main:has(.ajuda) {
 
 .lista li {
   padding: 0.5rem 0;
+}
+
+/* A segunda linha já tem folga por causa da área de toque de 44px. */
+.lista li:has(> .item) {
+  padding-bottom: 0.15rem;
+}
+
+.item .categoria,
+.item .acoes,
+.item time {
+  margin-top: -0.35rem;
 }
 
 .lista li + li {
@@ -644,10 +697,27 @@ main:has(.ajuda) {
 }
 
 .filtros summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   width: fit-content;
-  padding: 0.6rem 0;
+  min-height: 2.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0 1rem;
   color: var(--destaque);
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: 0.6rem;
   cursor: pointer;
+}
+
+.filtros summary::-webkit-details-marker {
+  display: none;
+}
+
+.filtros summary:hover,
+.filtros[open] summary {
+  border-color: var(--destaque);
 }
 
 .filtros .painel {
@@ -738,6 +808,21 @@ main:has(.ajuda) {
 
 .meses .nome {
   font-weight: 600;
+}
+
+.meses .sem-nada .nome {
+  color: var(--suave);
+  font-weight: 400;
+}
+
+.meses a[aria-current] {
+  background: var(--realce);
+  box-shadow: inset 4px 0 var(--destaque);
+}
+
+.meses a[aria-current] .nome {
+  color: var(--destaque);
+  font-weight: 700;
 }
 
 .meses .valor,
@@ -1135,13 +1220,13 @@ main:has(.ajuda) {
     padding: 1.25rem;
   }
 
-  .totais,
   .leitura {
     grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   }
 
+  .totais > div,
   .totais .saldo {
-    grid-column: auto;
+    flex: 1 1 8.5rem;
   }
 
   .totais dd,
@@ -1151,6 +1236,16 @@ main:has(.ajuda) {
 
   .lista {
     padding-block: 0.25rem;
+  }
+
+  .lista li:has(> .item) {
+    padding-bottom: 0.5rem;
+  }
+
+  .item .categoria,
+  .item .acoes,
+  .item time {
+    margin-top: 0;
   }
 
   .item {
@@ -1202,6 +1297,12 @@ main:has(.ajuda) {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .carregando {
+    animation: none;
+  }
+}
+
 /* Menu: na lateral no PC */
 
 @media (min-width: 60rem) {
@@ -1221,18 +1322,13 @@ main:has(.ajuda) {
     z-index: 2;
     display: flex;
     width: 14rem;
-    padding: 0 0.75rem 0 1.5rem;
+    padding: 0 0.5rem 0 1.25rem;
   }
 
   /* No PC o sino fica à esquerda, então a lista abre para a direita. */
   .notificacoes .painel {
     right: auto;
     left: 0;
-  }
-
-  .ajuda {
-    right: 1.5rem;
-    bottom: 1.5rem;
   }
 
   .menu {
@@ -1259,6 +1355,54 @@ main:has(.ajuda) {
   .menu a:hover,
   .menu a[aria-current] {
     background: var(--realce);
+  }
+}
+
+/* Início em duas colunas: resumo à esquerda, lançamentos à direita. */
+@media (min-width: 80rem) {
+  main:has(.inicio) {
+    max-width: 72rem;
+  }
+
+  .inicio {
+    display: grid;
+    grid-template-columns: 21rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .inicio-resumo .totais > div {
+    flex: 1 0 auto;
+  }
+
+  .inicio-resumo .totais .saldo {
+    flex-basis: 100%;
+  }
+
+  .inicio-resumo .totais dd {
+    font-size: 1.1rem;
+  }
+
+  .inicio-resumo .totais .saldo dd {
+    font-size: 2rem;
+  }
+
+  /* Na coluna estreita, o botão vai para baixo, para o exemplo caber no campo. */
+  .inicio-resumo .campo-e-botao div {
+    flex-direction: column;
+  }
+
+  .inicio-lista .item {
+    grid-template: "data descricao categoria valor acoes" auto / 5.5rem minmax(0, 1fr) 7.5rem auto auto;
+    gap: 0.5rem;
+  }
+}
+
+/* O resumo acompanha a rolagem, se a janela tiver altura para ele inteiro. */
+@media (min-width: 80rem) and (min-height: 46rem) {
+  .inicio-resumo {
+    position: sticky;
+    top: 2rem;
   }
 }
 

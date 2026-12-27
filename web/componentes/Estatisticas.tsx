@@ -6,6 +6,7 @@ import { formatarCentavos, formatarData, formatarMes } from "../formato.ts";
 import { mesAtual, somarAnos } from "../mes.ts";
 import { endereco, trocarPeriodo } from "../rota.ts";
 import { useDados } from "../useDados.ts";
+import { Carregando } from "./Carregando.tsx";
 import { EssenciaisDoMes, GraficoEssenciais } from "./GraficoEssenciais.tsx";
 import { GraficoMensal } from "./GraficoMensal.tsx";
 import { SeletorPeriodo } from "./SeletorPeriodo.tsx";
@@ -47,6 +48,7 @@ function DoAno({ ano }: { ano: string }) {
         onProximo={() => mudar(1)}
       />
       <Erro mensagem={erro} />
+      {!dados && !erro && <Carregando />}
       {dados && (
         <div className="conteudo" inert={carregando}>
           {dados.meses.every((m) => m.quantidade === 0) ? (
@@ -79,6 +81,7 @@ function DoMes({ mes }: { mes: string }) {
         onProximo={() => mudar(1)}
       />
       <Erro mensagem={erro} />
+      {!dados && !erro && <Carregando />}
       {dados && (
         <div className="conteudo" inert={carregando}>
           {dados.quantidade === 0 ? (

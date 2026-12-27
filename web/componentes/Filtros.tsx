@@ -3,6 +3,7 @@ import { CATEGORIAS } from "../../src/categorias.ts";
 import { FORMAS_PAGAMENTO } from "../../src/lerLinha.ts";
 import { contarFiltros, type Filtro, SEM_FILTRO } from "../filtro.ts";
 import { formatarCentavos } from "../formato.ts";
+import { Icone } from "./Icone.tsx";
 
 type Props = {
   filtro: Filtro;
@@ -21,7 +22,10 @@ export function Filtros({ filtro, achados, comEssenciais, onMudar }: Props) {
 
   return (
     <details className="filtros">
-      <summary>Filtrar{quantos > 0 && ` (${quantos})`}</summary>
+      <summary>
+        <Icone nome="filtrar" />
+        Filtrar{quantos > 0 && ` (${quantos})`}
+      </summary>
       <div className="correcao painel">
         <label className="larga">
           Descrição

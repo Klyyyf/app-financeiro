@@ -8,6 +8,7 @@ import { formatarCentavos, formatarMes } from "../formato.ts";
 import { mesAtual } from "../mes.ts";
 import { endereco, trocarPeriodo } from "../rota.ts";
 import { useDados } from "../useDados.ts";
+import { Carregando } from "./Carregando.tsx";
 import { Filtros } from "./Filtros.tsx";
 import { Icone } from "./Icone.tsx";
 import { Lista } from "./Lista.tsx";
@@ -39,57 +40,66 @@ export function Inicio({ mes = mesAtual(), cartoes, objetivos, onMudarReservas }
   return (
     <>
       <h1 className="so-leitor">Início</h1>
-      <NovaLinha
-        cartoes={cartoes}
-        objetivos={objetivos}
-        onSalvar={(salvo) => {
-          // Mostra o mês do lançamento, que pode não ser o que está aberto.
-          const mesDoSalvo = salvo.data.slice(0, 7);
-          if (mesDoSalvo === mes) recarregar();
-          else location.hash = endereco("inicio", mesDoSalvo);
-          onMudarReservas();
-        }}
-      />
-      <SeletorPeriodo
-        titulo={formatarMes(mes)}
-        unidade="mês"
-        onAnterior={() => mudarMes(-1)}
-        onProximo={() => mudarMes(1)}
-      />
-      {erro && (
-        <p className="erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {dados && (
-        // inert impede mexer na lista do mês anterior enquanto a nova não chega.
-        <div className="conteudo" inert={carregando}>
-          <Totais totais={dados.totais} />
-          {objetivos && <AtalhoReservas objetivos={objetivos} />}
-          {dados.lancamentos.length > 0 && (
-            <Filtros
-              filtro={filtro}
-              achados={achados}
-              comEssenciais={essenciais !== null}
-              onMudar={setFiltro}
-            />
-          )}
-          <Lista
-            lancamentos={achados}
+      {/* Nas telas largas viram duas colunas. Nas outras, uma coisa embaixo da outra. */}
+      <div className="inicio">
+        <div className="inicio-resumo">
+          <NovaLinha
             cartoes={cartoes}
-            objetivos={objetivos ?? []}
-            vazio={
-              dados.lancamentos.length > 0 && contarFiltros(filtro) > 0
-                ? "Nada neste mês com esses filtros."
-                : undefined
-            }
-            onMudar={mudou}
+            objetivos={objetivos}
+            onSalvar={(salvo) => {
+              // Mostra o mês do lançamento, que pode não ser o que está aberto.
+              const mesDoSalvo = salvo.data.slice(0, 7);
+              if (mesDoSalvo === mes) recarregar();
+              else location.hash = endereco("inicio", mesDoSalvo);
+              onMudarReservas();
+            }}
           />
+          <SeletorPeriodo
+            titulo={formatarMes(mes)}
+            unidade="mês"
+            onAnterior={() => mudarMes(-1)}
+            onProximo={() => mudarMes(1)}
+          />
+          {erro && (
+            <p className="erro" role="alert">
+              {erro}
+            </p>
+          )}
+          {dados && (
+            <div className="conteudo" inert={carregando}>
+              <Totais totais={dados.totais} />
+              {objetivos && <AtalhoReservas objetivos={objetivos} />}
+            </div>
+          )}
         </div>
-      )}
-      <a className="ajuda" href={endereco("ajuda")} aria-label="Como funciona" title="Como funciona">
-        ?
-      </a>
+        <div className="inicio-lista">
+          {!dados && !erro && <Carregando />}
+          {dados && (
+            // inert impede mexer na lista do mês anterior enquanto a nova não chega.
+            <div className="conteudo" inert={carregando}>
+              {dados.lancamentos.length > 0 && (
+                <Filtros
+                  filtro={filtro}
+                  achados={achados}
+                  comEssenciais={essenciais !== null}
+                  onMudar={setFiltro}
+                />
+              )}
+              <Lista
+                lancamentos={achados}
+                cartoes={cartoes}
+                objetivos={objetivos ?? []}
+                vazio={
+                  dados.lancamentos.length > 0 && contarFiltros(filtro) > 0
+                    ? "Nada neste mês com esses filtros."
+                    : undefined
+                }
+                onMudar={mudou}
+              />
+            </div>
+          )}
+        </div>
+      </div>
     </>
   );
 }

@@ -55,7 +55,9 @@ export function NovaLinha({ cartoes, objetivos, onSalvar }: Props) {
           aria-invalid={erro !== null}
           aria-describedby="linha-retorno"
         />
-        <button type="submit">Salvar</button>
+        <button type="submit" aria-busy={salvando}>
+          {salvando ? "Salvando…" : "Salvar"}
+        </button>
       </div>
       <p id="linha-retorno" className={erro ? "erro" : "dica"} aria-live="polite">
         {erro ?? retorno ?? "Para um ganho, comece com +. Exemplo: +3000 salário"}

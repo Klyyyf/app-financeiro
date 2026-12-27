@@ -6,6 +6,12 @@ export type Novidade = { id: number; data: string; titulo: string; texto: string
  */
 export const NOVIDADES: readonly Novidade[] = [
   {
+    id: 8,
+    data: "2026-12-27",
+    titulo: "Tela mais compacta",
+    texto: "No Início, os lançamentos aparecem mais cedo e o ? foi para o alto, ao lado do sino. No computador, a tela larga mostra duas colunas.",
+  },
+  {
     id: 7,
     data: "2026-12-26",
     titulo: "Receber direto na reserva",

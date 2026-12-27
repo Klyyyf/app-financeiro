@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { buscarEu, cartoes as apiCartoes, reservas as apiReservas, SemConvite } from "./api.ts";
+import { Carregando } from "./componentes/Carregando.tsx";
 import { Cartoes } from "./componentes/Cartoes.tsx";
 import { Categorias } from "./componentes/Categorias.tsx";
 import { Convites } from "./componentes/Convites.tsx";
@@ -40,6 +41,9 @@ export function Painel({ nome, email }: Props) {
     scrollTo(0, 0);
   }, [tela]);
 
+  // Com erro, o aviso já está no alto da tela.
+  const espera = (erroDaBusca: string | null) => !erroDaBusca && <Carregando />;
+
   function conteudo() {
     switch (tela) {
       case "inicio":
@@ -56,11 +60,15 @@ export function Painel({ nome, email }: Props) {
       case "estatisticas":
         return <Estatisticas periodo={periodo} />;
       case "faturas":
-        return cartoes && <Faturas periodo={periodo} cartoes={cartoes} />;
+        return !cartoes ? espera(erro) : <Faturas periodo={periodo} cartoes={cartoes} />;
       case "cartoes":
-        return cartoes && <Cartoes cartoes={cartoes} onMudar={recarregar} />;
+        return !cartoes ? espera(erro) : <Cartoes cartoes={cartoes} onMudar={recarregar} />;
       case "reservas":
-        return objetivos && <Reservas objetivos={objetivos} onMudar={reservas.recarregar} />;
+        return !objetivos ? (
+          espera(reservas.erro)
+        ) : (
+          <Reservas objetivos={objetivos} onMudar={reservas.recarregar} />
+        );
       case "categorias":
         return <Categorias />;
       case "convites":
@@ -89,6 +97,16 @@ export function Painel({ nome, email }: Props) {
     <div className="app">
       <header className={tela === "inicio" ? "topo" : "topo so-no-pc"}>
         <p>Financeiro</p>
+        {tela === "inicio" && (
+          <a
+            className="ajuda"
+            href={endereco("ajuda")}
+            aria-label="Como funciona"
+            title="Como funciona"
+          >
+            <span aria-hidden="true">?</span>
+          </a>
+        )}
         <Notificacoes />
       </header>
       <Menu tela={tela} />
