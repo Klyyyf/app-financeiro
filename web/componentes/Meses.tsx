@@ -4,6 +4,7 @@ import { formatarCentavos, formatarNomeDoMes } from "../formato.ts";
 import { mesAtual, somarAnos } from "../mes.ts";
 import { endereco, trocarPeriodo } from "../rota.ts";
 import { useDados } from "../useDados.ts";
+import { Carregando } from "./Carregando.tsx";
 import { SeletorPeriodo } from "./SeletorPeriodo.tsx";
 import { Totais } from "./Totais.tsx";
 
@@ -24,6 +25,7 @@ export function Meses({ ano = mesAtual().slice(0, 4) }: { ano?: string }) {
           {erro}
         </p>
       )}
+      {!dados && !erro && <Carregando />}
       {dados && (
         <div className="conteudo" inert={carregando}>
           <Totais totais={dados.totais} />
@@ -41,7 +43,11 @@ export function Meses({ ano = mesAtual().slice(0, 4) }: { ano?: string }) {
 function Mes({ resumo: { mes, quantidade, totais } }: { resumo: ResumoDoMes }) {
   return (
     <li>
-      <a href={endereco("inicio", mes)}>
+      <a
+        href={endereco("inicio", mes)}
+        className={quantidade === 0 ? "sem-nada" : undefined}
+        aria-current={mes === mesAtual() ? "date" : undefined}
+      >
         <span className="nome">{formatarNomeDoMes(mes)}</span>
         {quantidade === 0 ? (
           <span className="vazio">sem lançamentos</span>

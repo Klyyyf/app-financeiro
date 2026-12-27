@@ -2,6 +2,7 @@ import { type SyntheticEvent, useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
 import { cartoes as api, mensagemDe } from "../api.ts";
 import { endereco } from "../rota.ts";
+import { confirmar } from "./Confirmacao.tsx";
 import { Icone } from "./Icone.tsx";
 
 type Props = { cartoes: Cartao[]; onMudar: () => void };
@@ -17,8 +18,12 @@ export function Cartoes({ cartoes, onMudar }: Props) {
   }
 
   async function excluir({ id, nome }: Cartao) {
-    const aviso = `Excluir o cartão ${nome}? As compras continuam na lista do mês, mas a tela de faturas dele some.`;
-    if (!window.confirm(aviso)) return;
+    const sim = await confirmar({
+      titulo: `Excluir o cartão ${nome}?`,
+      texto: "As compras continuam na lista do mês, mas a tela de faturas dele some.",
+      acao: "Excluir",
+    });
+    if (!sim) return;
     try {
       await api.excluir(id);
       setErro(null);

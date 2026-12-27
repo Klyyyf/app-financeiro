@@ -1,4 +1,5 @@
 import { BoasVindas } from "./componentes/BoasVindas.tsx";
+import { Carregando } from "./componentes/Carregando.tsx";
 import { Entrar } from "./componentes/Entrar.tsx";
 import { login } from "./login.ts";
 import { Painel } from "./Painel.tsx";
@@ -16,6 +17,12 @@ export function App() {
       <BoasVindas key={id} nomeInicial={name} />
     );
   }
-  if (isPending) return null;
+  if (isPending) {
+    return (
+      <main>
+        <Carregando />
+      </main>
+    );
+  }
   return <Entrar semServidor={error !== null} />;
 }

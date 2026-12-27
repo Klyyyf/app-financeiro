@@ -4,6 +4,7 @@ import type { Objetivo } from "../../src/reservas.ts";
 import { mensagemDe, reservas as api } from "../api.ts";
 import { centavosParaCampo, formatarCentavos } from "../formato.ts";
 import { endereco } from "../rota.ts";
+import { confirmar } from "./Confirmacao.tsx";
 import { Icone } from "./Icone.tsx";
 
 type Props = { objetivos: Objetivo[]; onMudar: () => void };
@@ -14,8 +15,12 @@ export function Reservas({ objetivos, onMudar }: Props) {
   const total = objetivos.reduce((soma, o) => soma + o.saldoCentavos, 0);
 
   async function excluir({ id, nome }: Objetivo) {
-    const aviso = `Excluir o objetivo ${nome}? O que você guardou e retirou continua na lista dos meses.`;
-    if (!window.confirm(aviso)) return;
+    const sim = await confirmar({
+      titulo: `Excluir o objetivo ${nome}?`,
+      texto: "O que você guardou e retirou continua na lista dos meses.",
+      acao: "Excluir",
+    });
+    if (!sim) return;
     try {
       await api.excluir(id);
       setErro(null);

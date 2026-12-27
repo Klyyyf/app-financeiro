@@ -3,6 +3,7 @@ import type { Pedido } from "../../src/acesso.ts";
 import type { Notificacoes as Dados } from "../../src/rotasNotificacoes.ts";
 import { mensagemDe, notificacoes as api } from "../api.ts";
 import { formatarData } from "../formato.ts";
+import { confirmar } from "./Confirmacao.tsx";
 import { Icone } from "./Icone.tsx";
 
 /** O sino e a lista que sai dele. */
@@ -52,10 +53,11 @@ export function Notificacoes() {
   useEffect(() => {
     if (!aberto) return;
     const aoClicar = (e: PointerEvent) => {
-      if (!area.current?.contains(e.target as Node)) fechar();
+      const alvo = e.target as Element;
+      if (!area.current?.contains(alvo) && !alvo.closest("dialog")) fechar();
     };
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || (e.target as Element).closest("dialog")) return;
       fechar();
       botao.current?.focus();
     };
@@ -68,8 +70,14 @@ export function Notificacoes() {
   }, [aberto, fechar]);
 
   async function responder({ id, email }: Pedido, resposta: "aceitar" | "recusar") {
-    const aviso = `Recusar o pedido de ${email}? A pessoa não vai poder pedir de novo, mas você ainda pode convidá-la.`;
-    if (resposta === "recusar" && !window.confirm(aviso)) return;
+    if (resposta === "recusar") {
+      const sim = await confirmar({
+        titulo: "Recusar o pedido?",
+        texto: `${email} não vai poder pedir de novo, mas você ainda pode convidar essa pessoa.`,
+        acao: "Recusar",
+      });
+      if (!sim) return;
+    }
     try {
       await api.responder(id, resposta);
       await carregar();

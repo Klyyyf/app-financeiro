@@ -1,5 +1,6 @@
 import type { Totais as TotaisDoMes } from "../../src/lancamentos.ts";
 import { formatarCentavos } from "../formato.ts";
+import { Icone } from "./Icone.tsx";
 
 export function Totais({ totais }: { totais: TotaisDoMes }) {
   return (
@@ -11,12 +12,18 @@ export function Totais({ totais }: { totais: TotaisDoMes }) {
         </dd>
       </div>
       <div>
-        <dt>Ganhos</dt>
-        <dd className="ganho">{formatarCentavos(totais.ganhosCentavos)}</dd>
+        <dt>
+          <Icone nome="subiu" />
+          Ganhos
+        </dt>
+        <dd>{formatarCentavos(totais.ganhosCentavos)}</dd>
       </div>
       <div>
-        <dt>Gastos</dt>
-        <dd className="gasto">{formatarCentavos(totais.gastosCentavos)}</dd>
+        <dt>
+          <Icone nome="desceu" />
+          Gastos
+        </dt>
+        <dd>{formatarCentavos(totais.gastosCentavos)}</dd>
       </div>
       {totais.reservadoCentavos !== 0 && (
         <div>

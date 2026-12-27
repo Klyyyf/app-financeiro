@@ -6,6 +6,7 @@ import { buscarFatura } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 import { endereco, trocarPeriodo } from "../rota.ts";
 import { useDados } from "../useDados.ts";
+import { Carregando } from "./Carregando.tsx";
 import { Lista } from "./Lista.tsx";
 import { SeletorPeriodo } from "./SeletorPeriodo.tsx";
 
@@ -84,6 +85,7 @@ function Fatura({ cartao, fatura, aberta, cartoes }: FaturaProps) {
           {erro}
         </p>
       )}
+      {!dados && !erro && <Carregando />}
       {dados && (
         <div className="conteudo" inert={carregando}>
           <dl className="totais painel">
