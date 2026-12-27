@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Cartao } from "../../src/cartoes.ts";
+import { dataDeHoje } from "../../src/dataDeHoje.ts";
 import { CATEGORIAS, type Categoria } from "../../src/categorias.ts";
 import type { LancamentoSalvo } from "../../src/lancamentos.ts";
 import { ehReserva } from "../../src/lerLinha.ts";
@@ -7,6 +8,7 @@ import type { Objetivo } from "../../src/reservas.ts";
 import { excluir, mensagemDe, mudarCategoria } from "../api.ts";
 import { formatarCentavos, formatarData } from "../formato.ts";
 import { Correcao } from "./Correcao.tsx";
+import { confirmar } from "./Confirmacao.tsx";
 import { Icone } from "./Icone.tsx";
 
 type Props = {
@@ -29,18 +31,44 @@ export function Lista({
     return <p className="painel vazio">{vazio}</p>;
   }
   return (
-    <ul className="lista painel">
-      {lancamentos.map((lancamento) => (
-        <Item
-          key={lancamento.id}
-          lancamento={lancamento}
-          cartoes={cartoes}
-          objetivos={objetivos}
-          onMudar={onMudar}
-        />
+    <>
+      {porDia(lancamentos).map(([data, doDia]) => (
+        <section key={data}>
+          <h3 className="dia">
+            <time dateTime={data}>{nomeDoDia(data)}</time>
+          </h3>
+          <ul className="lista painel">
+            {doDia.map((lancamento) => (
+              <Item
+                key={lancamento.id}
+                lancamento={lancamento}
+                cartoes={cartoes}
+                objetivos={objetivos}
+                onMudar={onMudar}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </>
   );
+}
+
+/** Junta os lançamentos de cada data, mantendo a ordem em que vieram. */
+function porDia(lancamentos: LancamentoSalvo[]): [string, LancamentoSalvo[]][] {
+  const dias = new Map<string, LancamentoSalvo[]>();
+  for (const l of lancamentos) {
+    const doDia = dias.get(l.data);
+    if (doDia) doDia.push(l);
+    else dias.set(l.data, [l]);
+  }
+  return [...dias];
+}
+
+function nomeDoDia(data: string): string {
+  if (data === dataDeHoje()) return "Hoje";
+  if (data === dataDeHoje(new Date(Date.now() - 24 * 60 * 60 * 1000))) return "Ontem";
+  return formatarData(data);
 }
 
 type ItemProps = {
@@ -69,10 +97,14 @@ function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
   ].filter(Boolean);
 
   async function confirmarExclusao() {
-    const aviso = parcela
-      ? `Excluir "${descricao}" inteiro, com as ${parcela.total} parcelas?`
-      : `Excluir "${descricao}", de ${valor}?`;
-    if (!window.confirm(aviso)) return;
+    const sim = await confirmar({
+      titulo: "Excluir lançamento?",
+      texto: parcela
+        ? `"${descricao}" sai inteiro, com as ${parcela.total} parcelas. Não dá para desfazer.`
+        : `${descricao}, ${valor}, ${formatarData(data)}. Não dá para desfazer.`,
+      acao: "Excluir",
+    });
+    if (!sim) return;
     try {
       await excluir(id);
       onMudar();
@@ -101,7 +133,11 @@ function Item({ lancamento, cartoes, objetivos, onMudar }: ItemProps) {
   return (
     <li>
       <div className="item">
-        <time dateTime={data}>{formatarData(data)}</time>
+        <span className="marca">
+          <Icone
+            nome={tipo === "gasto" ? (lancamento.categoria ?? "Outros") : tipo}
+          />
+        </span>
         <span className="descricao">
           {descricao}{" "}
           {detalhes.length > 0 && <small>{detalhes.join(" · ")}</small>}
@@ -156,11 +192,18 @@ function EtiquetaCategoria({ gasto, onMudar, onErro }: CategoriaProps) {
   async function trocar(categoria: Categoria) {
     try {
       const { outros } = await mudarCategoria(id, categoria);
-      const pergunta =
-        outros === 1
-          ? `Há outro "${descricao}" em outra categoria. Mudar também para ${categoria}?`
-          : `Há outros ${outros} "${descricao}" em outra categoria. Mudar todos para ${categoria}?`;
-      if (outros > 0 && window.confirm(pergunta)) await mudarCategoria(id, categoria, true);
+      const sim =
+        outros > 0 &&
+        (await confirmar({
+          titulo: outros === 1 ? "Mudar o outro também?" : "Mudar os outros também?",
+          texto:
+            outros === 1
+              ? `Há outro "${descricao}" em outra categoria. Ele passa para ${categoria}.`
+              : `Há outros ${outros} "${descricao}" em outra categoria. Eles passam para ${categoria}.`,
+          acao: "Mudar",
+          perigo: false,
+        }));
+      if (sim) await mudarCategoria(id, categoria, true);
       onErro(null);
     } catch (e) {
       onErro(mensagemDe(e));

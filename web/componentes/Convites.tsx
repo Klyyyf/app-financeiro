@@ -2,6 +2,7 @@ import { type SyntheticEvent, useEffect, useState } from "react";
 import type { Convidado } from "../../src/convidados.ts";
 import { convites, mensagemDe } from "../api.ts";
 import { endereco } from "../rota.ts";
+import { confirmar } from "./Confirmacao.tsx";
 import { Icone } from "./Icone.tsx";
 
 export function Convites() {
@@ -94,11 +95,15 @@ function Item({ convidado, onMudar }: { convidado: Convidado; onMudar: () => Pro
     }
   }
 
-  function remover() {
-    const aviso = entrou
-      ? `Remover ${email}? A pessoa perde o acesso, mas os dados dela continuam guardados.`
-      : `Remover o convite de ${email}?`;
-    if (window.confirm(aviso)) void tentar(() => convites.remover(id));
+  async function remover() {
+    const sim = await confirmar({
+      titulo: entrou ? "Remover o acesso?" : "Remover o convite?",
+      texto: entrou
+        ? `${email} perde o acesso, mas os dados dessa pessoa continuam guardados.`
+        : `${email} não vai mais poder entrar.`,
+      acao: "Remover",
+    });
+    if (sim) await tentar(() => convites.remover(id));
   }
 
   return (

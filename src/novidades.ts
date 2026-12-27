@@ -8,8 +8,8 @@ export const NOVIDADES: readonly Novidade[] = [
   {
     id: 8,
     data: "2026-12-27",
-    titulo: "Tela mais compacta",
-    texto: "No Início, os lançamentos aparecem mais cedo e o ? foi para o alto, ao lado do sino. No computador, a tela larga mostra duas colunas.",
+    titulo: "Visual novo",
+    texto: "Saldo em destaque, um ícone por categoria e a lista separada por dia. O ? do Início foi para o alto, ao lado do sino.",
   },
   {
     id: 7,

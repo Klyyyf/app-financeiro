@@ -2,6 +2,7 @@ import { type SyntheticEvent, useState } from "react";
 import { login } from "../login.ts";
 import { endereco } from "../rota.ts";
 import { lerTema, mudarTema, TEMAS, type Tema } from "../tema.ts";
+import { confirmar } from "./Confirmacao.tsx";
 import { Icone } from "./Icone.tsx";
 
 const NOME_DO_TEMA: Record<Tema, string> = {
@@ -106,8 +107,12 @@ function Conta() {
   }
 
   async function excluirConta() {
-    const aviso = "Excluir sua conta e TODOS os seus lançamentos? Isso não pode ser desfeito.";
-    if (!window.confirm(aviso)) return;
+    const sim = await confirmar({
+      titulo: "Excluir sua conta?",
+      texto: "Todos os seus lançamentos são apagados. Isso não pode ser desfeito.",
+      acao: "Excluir conta",
+    });
+    if (!sim) return;
 
     const { error } = await login.deleteUser();
     if (!error) {
